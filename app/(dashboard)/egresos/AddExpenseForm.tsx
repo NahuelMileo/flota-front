@@ -23,7 +23,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Expense } from "./columns";
-import { isMaintenanceCategory } from "@/lib/expense-category-rules";
+import { asksForOptionalKilometers } from "@/lib/expense-category-rules";
 
 type ActiveTrip = { id: string; origin: string; destination: string };
 
@@ -167,10 +167,10 @@ export default function AddExpenseForm({
     const cat = categories.find((c) => c.id === item.expenseCategoryId);
     return cat ? FUEL_CATEGORY_NAMES.has(cat.name) : false;
   });
-  // Mantenimiento también pide km (opcional): actualiza el odómetro y los avisos.
-  const hasAnyMaintenance = watchedItems.some((item) => {
+  // Mantenimiento y borracharia también piden km (opcional): actualizan el odómetro y los avisos.
+  const hasAnyOptionalKm = watchedItems.some((item) => {
     const cat = categories.find((c) => c.id === item.expenseCategoryId);
-    return isMaintenanceCategory(cat?.name);
+    return asksForOptionalKilometers(cat?.name);
   });
 
   const firstItemValue = watchedItems[0]?.value;
@@ -468,7 +468,7 @@ export default function AddExpenseForm({
         })}
       </div>
 
-      {(hasAnyFuel || hasAnyMaintenance) && !isInstallmentPlan && (
+      {(hasAnyFuel || hasAnyOptionalKm) && !isInstallmentPlan && (
         <Field className="mt-3">
           <Label>Kilómetros</Label>
           <Input
