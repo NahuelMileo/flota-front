@@ -126,7 +126,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - Total con `TotalLine` (si hay camión seleccionado, suma el costo fijo mensual del summary) — sin card
 - Gráfico: egresos por categoría (barras, ordenado desc)
 - Tabla: Nombre, Tipo (`categoryName` en texto plano), Valor (en moneda de visualización), Camión (matrícula con el color del camión), Fecha, Km, Litros, Acciones
-- Alta: nombre (opcional), valor, fecha, camión (opcional), categoría, moneda (BRL/USD/UYU), km y litros solo si la categoría es combustible → POST `/api/expenses`
+- Alta: nombre (opcional), valor, fecha, camión (opcional), categoría, moneda (BRL/USD/UYU), km y litros si la categoría es combustible; km opcionales si es mantenimiento o borracharia (comparado sin acentos, `lib/expense-category-rules.ts`) → POST `/api/expenses`
 - **Detección de combustible por nombre de categoría:** `FUEL_CATEGORY_NAMES` = `Gasoil`, `Arla32`/`Arla 32`, `Aceite` (en AddExpenseForm y EditExpenseForm)
 - Edición: mismos campos → PUT `/api/expenses/{id}`
 - Eliminación: AlertDialog → DELETE `/api/expenses/{id}`
