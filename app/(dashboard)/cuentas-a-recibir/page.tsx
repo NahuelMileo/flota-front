@@ -32,6 +32,7 @@ import {
   type Receivable,
   type ReceivableItemKind,
 } from "@/types/receivable";
+import { useRetained } from "@/hooks/use-retained";
 
 const statusOptions = [
   { label: "Pendiente", value: "Pending" },
@@ -51,6 +52,7 @@ export default function ReceivablesPage() {
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingReceivable, setEditingReceivable] = useState<Receivable | null>(null);
+  const shownReceivable = useRetained(editingReceivable);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -286,9 +288,9 @@ export default function ReceivablesPage() {
             <SheetTitle>Editar cuenta a recibir</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingReceivable && (
+            {shownReceivable && (
               <EditReceivableForm
-                receivable={editingReceivable}
+                receivable={shownReceivable}
                 clients={clients}
                 trucks={trucks}
                 onSuccess={handleUpdate}

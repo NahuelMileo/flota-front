@@ -26,6 +26,7 @@ import AddIncomeForm from "./AddIncomeForm";
 import EditIncomeForm from "./EditIncomeForm";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { FilterSelect } from "@/components/filter-select";
+import { useRetained } from "@/hooks/use-retained";
 
 
 const incomeTypeOptions = [
@@ -42,6 +43,7 @@ export default function IncomePage() {
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
+  const shownIncome = useRetained(editingIncome);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string | null>(null);
@@ -250,9 +252,9 @@ export default function IncomePage() {
             <SheetTitle>Editar ingreso</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingIncome && (
+            {shownIncome && (
               <EditIncomeForm
-                income={editingIncome}
+                income={shownIncome}
                 trucks={trucks}
                 onSuccess={handleUpdateIncome}
               />

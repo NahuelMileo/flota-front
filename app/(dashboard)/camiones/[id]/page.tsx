@@ -43,6 +43,7 @@ import type { Expense } from "@/app/(dashboard)/egresos/columns"
 import type { Truck } from "@/types/truck"
 import { useOdometerReadings } from "@/hooks/use-odometer-readings"
 import { TruckDueDates } from "@/components/due-dates/truck-due-dates"
+import { useRetained } from "@/hooks/use-retained"
 
 type Trip = {
   id: string
@@ -326,7 +327,9 @@ export default function TruckDetailPage() {
   const [allExpenses, setAllExpenses] = useState<Expense[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [editingIncome, setEditingIncome] = useState<Income | null>(null)
+  const shownIncome = useRetained(editingIncome)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
+  const shownExpense = useRetained(editingExpense)
 
   useEffect(() => {
     Promise.all([
@@ -635,9 +638,9 @@ export default function TruckDetailPage() {
           <DialogHeader>
             <DialogTitle>Editar ingreso</DialogTitle>
           </DialogHeader>
-          {editingIncome && (
+          {shownIncome && (
             <EditIncomeForm
-              income={editingIncome}
+              income={shownIncome}
               trucks={trucks}
               onSuccess={(updated, driverSalary) => {
                 setAllIncomes((prev) => prev.map((i) => i.id === updated.id ? updated : i))
@@ -660,9 +663,9 @@ export default function TruckDetailPage() {
           <DialogHeader>
             <DialogTitle>Editar egreso</DialogTitle>
           </DialogHeader>
-          {editingExpense && (
+          {shownExpense && (
             <EditExpenseForm
-              expense={editingExpense}
+              expense={shownExpense}
               trucks={trucks}
               categories={categories}
               onSuccess={(updated) => {

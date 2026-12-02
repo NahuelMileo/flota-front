@@ -26,6 +26,7 @@ import { FilterSelect } from "@/components/filter-select";
 import { Settings } from "lucide-react";
 import Link from "next/link";
 import { MaintenanceFleetStatusSection } from "@/components/maintenance-fleet-status";
+import { useRetained } from "@/hooks/use-retained";
 
 export default function MaintenancePage() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
@@ -39,6 +40,7 @@ export default function MaintenancePage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] =
     useState<Maintenance | null>(null);
+  const shownMaintenance = useRetained(editingMaintenance);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedConceptId, setSelectedConceptId] = useState<string | null>(
@@ -204,9 +206,9 @@ export default function MaintenancePage() {
             <SheetTitle>Editar mantenimiento</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingMaintenance && (
+            {shownMaintenance && (
               <EditMaintenanceForm
-                maintenance={editingMaintenance}
+                maintenance={shownMaintenance}
                 trucks={trucks}
                 concepts={concepts}
                 onSuccess={handleUpdateMaintenance}

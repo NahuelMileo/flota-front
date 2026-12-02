@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import { fetchWithAuth } from "@/lib/api"
 import { ClientForm, type ClientFormValues } from "@/components/client-form"
 import type { Client, ClientListResponse } from "@/types/client"
+import { useRetained } from "@/hooks/use-retained"
 
 const PAGE_SIZE = 20
 
@@ -31,6 +32,7 @@ export default function ClientsPage() {
   const [isUpdating, setIsUpdating] = useState(false)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingClient, setEditingClient] = useState<Client | null>(null)
+  const shownClient = useRetained(editingClient)
   const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
@@ -144,10 +146,10 @@ export default function ClientsPage() {
             <SheetDescription>Modificá el nombre del cliente.</SheetDescription>
           </SheetHeader>
           <div className="px-4">
-            {editingClient && (
+            {shownClient && (
               <ClientForm
-                key={editingClient.id}
-                defaultValues={editingClient}
+                key={shownClient.id}
+                defaultValues={shownClient}
                 onSubmit={handleEditClient}
                 isSubmitting={isUpdating}
                 submitLabel="Guardar cambios"

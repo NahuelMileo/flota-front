@@ -23,6 +23,7 @@ import { fetchWithAuth } from "@/lib/api"
 import { getColumns } from "./columns"
 import { TruckForm, type TruckFormValues } from "@/components/truck-form"
 import type { Truck } from "@/types/truck"
+import { useRetained } from "@/hooks/use-retained"
 
 export default function TruckPage() {
   const [trucks, setTrucks] = useState<Truck[]>([])
@@ -30,6 +31,7 @@ export default function TruckPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [editingTruck, setEditingTruck] = useState<Truck | null>(null)
+  const shownTruck = useRetained(editingTruck)
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false)
 
   useEffect(() => {
@@ -123,10 +125,10 @@ export default function TruckPage() {
             <DialogTitle>Editar camión</DialogTitle>
             <DialogDescription>Modificá los datos del camión.</DialogDescription>
           </DialogHeader>
-          {editingTruck && (
+          {shownTruck && (
             <TruckForm
-              key={editingTruck.id}
-              defaultValues={editingTruck}
+              key={shownTruck.id}
+              defaultValues={shownTruck}
               onSubmit={handleEditTruck}
               isSubmitting={isUpdating}
               submitLabel="Guardar cambios"

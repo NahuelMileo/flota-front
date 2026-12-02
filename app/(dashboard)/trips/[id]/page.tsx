@@ -43,6 +43,7 @@ import { Income as IncomeFormType, normalizeIncomeType } from "@/app/(dashboard)
 import AddExpenseForm from "@/app/(dashboard)/egresos/AddExpenseForm";
 import EditExpenseForm from "@/app/(dashboard)/egresos/EditExpenseForm";
 import { Expense as ExpenseFormType } from "@/app/(dashboard)/egresos/columns";
+import { useRetained } from "@/hooks/use-retained";
 
 
 type Income = {
@@ -139,7 +140,9 @@ export default function TripDetailPage() {
   const [isAddIncomeDialogOpen, setIsAddIncomeDialogOpen] = useState(false);
   const [isAddExpenseDialogOpen, setIsAddExpenseDialogOpen] = useState(false);
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
+  const shownIncome = useRetained(editingIncome);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const shownExpense = useRetained(editingExpense);
   const [deletingIncomeId, setDeletingIncomeId] = useState<string | null>(null);
   const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null);
   const deletingIncome = trip?.incomes.find(i => i.id === deletingIncomeId) ?? null;
@@ -729,9 +732,9 @@ export default function TripDetailPage() {
             <SheetTitle>Editar ingreso</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-4">
-            {editingIncome && (
+            {shownIncome && (
               <EditIncomeForm
-                income={editingIncome as IncomeFormType}
+                income={shownIncome as IncomeFormType}
                 trucks={trucks}
                 onSuccess={handleEditIncomeSuccess}
               />
@@ -747,9 +750,9 @@ export default function TripDetailPage() {
             <SheetTitle>Editar egreso</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-4">
-            {editingExpense && (
+            {shownExpense && (
               <EditExpenseForm
-                expense={editingExpense as ExpenseFormType}
+                expense={shownExpense as ExpenseFormType}
                 trucks={trucks}
                 categories={categories}
                 onSuccess={handleEditExpenseSuccess}
