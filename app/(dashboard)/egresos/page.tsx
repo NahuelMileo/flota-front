@@ -27,6 +27,7 @@ import { useCurrency } from "@/context/currency-context";
 import AddExpenseForm from "./AddExpenseForm";
 import EditExpenseForm from "./EditExpenseForm";
 import { FilterSelect } from "@/components/filter-select";
+import { useRetained } from "@/hooks/use-retained";
 
 
 export default function ExpensePage() {
@@ -38,6 +39,7 @@ export default function ExpensePage() {
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const shownExpense = useRetained(editingExpense);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -278,9 +280,9 @@ export default function ExpensePage() {
             <SheetTitle>Editar egreso</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingExpense && (
+            {shownExpense && (
               <EditExpenseForm
-                expense={editingExpense}
+                expense={shownExpense}
                 trucks={trucks}
                 categories={categories}
                 onSuccess={handleUpdateExpense}

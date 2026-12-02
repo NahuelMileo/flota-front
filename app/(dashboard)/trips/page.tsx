@@ -23,6 +23,7 @@ import EditTripForm from "./EditTripForm";
 import { FilterSelect } from "@/components/filter-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { useRetained } from "@/hooks/use-retained";
 
 
 const tripStatusOptions = [
@@ -40,6 +41,7 @@ export default function TripsPage() {
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
+  const shownTrip = useRetained(editingTrip);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
@@ -200,9 +202,9 @@ export default function TripsPage() {
             <SheetTitle>Editar viaje</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingTrip && (
+            {shownTrip && (
               <EditTripForm
-                trip={editingTrip}
+                trip={shownTrip}
                 trucks={trucks}
                 onSuccess={handleUpdateTrip}
               />

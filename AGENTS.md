@@ -99,6 +99,21 @@ Usá el que existe; no crees una variante local.
 - Nada de scroll reveals ni animaciones de landing dentro del panel.
 - **Skeletons** solo en la primera carga (`isLoading && !data`). Un refetch con datos en pantalla usa `<Refreshing busy>`.
 - Contenido que reemplaza un skeleton: clase `.fv-rise`.
+- **Sheets y dialogs (modales):**
+  - Usar siempre `components/ui/sheet.tsx`, `dialog.tsx` y `alert-dialog.tsx`, sin clases de animación propias. El `Sheet` se desliza completo desde el borde animando solo `translate`, que lo resuelve la GPU.
+  - **Nunca `backdrop-blur` en el fondo de un modal**, ni fundido de opacidad sobre el panel entero: repintan toda la página en cada frame y la animación se traba, sobre todo en monitores de 120/180 Hz.
+  - **El contenido no se desmonta al cerrar.** Si el modal se abre con `open={!!editingX}` y al cerrar se hace `setEditingX(null)`, el contenido tiene que renderizar el valor retenido de `hooks/use-retained.ts`. Si no, el formulario desaparece de golpe y el panel anima su salida vacío:
+    ```tsx
+    const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+    const shownExpense = useRetained(editingExpense);
+
+    <Sheet open={!!editingExpense} onOpenChange={(open) => { if (!open) setEditingExpense(null); }}>
+      <SheetContent>
+        {shownExpense && <EditExpenseForm expense={shownExpense} ... />}
+      </SheetContent>
+    </Sheet>
+    ```
+    `open` sigue mirando el estado real (`editingExpense`); todo lo que va **adentro** (título, formulario, botones) usa el retenido.
 - **Las columnas de `DataTable` van en `useMemo` con dependencias estables.** Estado que cambia seguido no entra en `getColumns`, porque desmonta todas las celdas (ver "Movimiento" en `CLAUDE.md`).
 
 # 5. Datos y API
@@ -212,6 +227,7 @@ Ramas `feat/<modulo>` o `fix/<tema>`, con el mismo nombre que la del back si el 
 - [ ] ¿El schema de Zod coincide con el DTO del back?
 - [ ] ¿Columnas de tabla en `useMemo` estable?
 - [ ] ¿Skeleton solo en la primera carga?
+- [ ] ¿Los modales nuevos usan el contenido retenido (`useRetained`) y nada de `backdrop-blur`?
 - [ ] ¿Funciona a 400px?
 - [ ] ¿`typecheck` y `lint` sin errores nuevos?
 - [ ] ¿Actualicé `CLAUDE.md`?

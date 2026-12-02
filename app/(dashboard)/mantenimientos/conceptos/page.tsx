@@ -20,6 +20,7 @@ import type { MaintenanceConcept } from "@/types/maintenance";
 import type { ExpenseCategory } from "@/types/expense-category";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { useRetained } from "@/hooks/use-retained";
 
 export default function ConceptsPage() {
   const { concepts, isLoading, refresh } = useMaintenanceConcepts();
@@ -27,6 +28,7 @@ export default function ConceptsPage() {
   const [editingConcept, setEditingConcept] = useState<MaintenanceConcept | null>(
     null
   );
+  const shownConcept = useRetained(editingConcept);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
 
   useEffect(() => {
@@ -118,9 +120,9 @@ export default function ConceptsPage() {
             <SheetTitle>Editar concepto</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            {editingConcept && (
+            {shownConcept && (
               <EditConceptForm
-                concept={editingConcept}
+                concept={shownConcept}
                 categories={categories}
                 onSuccess={handleUpdateConcept}
               />

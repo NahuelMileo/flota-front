@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 import { dueDateName, dueDateOwner, parseIsoDate, toIsoDate } from "@/lib/due-date-format"
 import type { DueDate, SaveDueDateDto } from "@/types/due-date"
 import { getColumns } from "./columns"
+import { useRetained } from "@/hooks/use-retained"
 
 type View = "calendar" | "list"
 
@@ -60,6 +61,7 @@ function DueDatesView() {
   const [isLoading, setIsLoading] = useState(true)
   const [creatingOn, setCreatingOn] = useState<string | null>(null)
   const [editing, setEditing] = useState<DueDate | null>(null)
+  const shownEditing = useRetained(editing)
   const [isSaving, setIsSaving] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
 
@@ -286,26 +288,26 @@ function DueDatesView() {
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <SheetContent className="overflow-y-auto">
           <SheetHeader>
-            <SheetTitle>{editing ? dueDateName(editing) : "Vencimiento"}</SheetTitle>
+            <SheetTitle>{shownEditing ? dueDateName(shownEditing) : "Vencimiento"}</SheetTitle>
             <SheetDescription render={<div />} className="flex flex-wrap items-center gap-2">
-              {editing && (
+              {shownEditing && (
                 <>
-                  <span>{dueDateOwner(editing)}</span>
-                  <DueDateStatusBadge status={editing.status} />
+                  <span>{dueDateOwner(shownEditing)}</span>
+                  <DueDateStatusBadge status={shownEditing.status} />
                 </>
               )}
             </SheetDescription>
           </SheetHeader>
-          {editing && (
+          {shownEditing && (
             <div className="px-4">
               <div className="flex flex-wrap gap-2 border-b pb-4">
                 <Button
-                  variant={editing.status === "Completed" ? "outline" : "default"}
+                  variant={shownEditing.status === "Completed" ? "outline" : "default"}
                   size="sm"
                   disabled={isMutating}
-                  onClick={() => handleToggleCompleted(editing)}
+                  onClick={() => handleToggleCompleted(shownEditing)}
                 >
-                  {editing.status === "Completed" ? "Reabrir" : "Marcar como hecho"}
+                  {shownEditing.status === "Completed" ? "Reabrir" : "Marcar como hecho"}
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger
@@ -320,13 +322,13 @@ function DueDatesView() {
                       <AlertDialogTitle>¿Eliminar vencimiento?</AlertDialogTitle>
                       <AlertDialogDescription>
                         Se elimina{" "}
-                        <span className="font-medium text-foreground">{dueDateName(editing)}</span> y deja de avisar.
+                        <span className="font-medium text-foreground">{dueDateName(shownEditing)}</span> y deja de avisar.
                         Si ya lo renovaste, mejor marcalo como hecho.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                      <AlertDialogAction variant="destructive" disabled={isMutating} onClick={() => handleDelete(editing)}>
+                      <AlertDialogAction variant="destructive" disabled={isMutating} onClick={() => handleDelete(shownEditing)}>
                         Eliminar
                       </AlertDialogAction>
                     </AlertDialogFooter>
@@ -334,8 +336,8 @@ function DueDatesView() {
                 </AlertDialog>
               </div>
               <DueDateForm
-                key={editing.id}
-                dueDate={editing}
+                key={shownEditing.id}
+                dueDate={shownEditing}
                 trucks={trucks}
                 onSubmit={handleUpdate}
                 isSubmitting={isSaving}
