@@ -228,6 +228,7 @@ export default function ExpensePage() {
             ...categories.map((c) => ({ label: c.name, value: c.id })),
           ]}
           allLabel="Todas"
+          searchable
         />
         <Sheet open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <SheetTrigger render={<Button className="ml-auto">Añadir egreso</Button>} />

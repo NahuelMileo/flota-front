@@ -15,6 +15,8 @@ import {
 import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
+import { ExpenseCategorySelect } from "@/components/expense-category-select";
+import { normalizeText } from "@/lib/normalize-text";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -96,7 +98,9 @@ export default function AddIncomeForm({
   const [createDriverExpense, setCreateDriverExpense] = useState(false);
   const [driverPercentage, setDriverPercentage] = useState(15);
   const [driverPercentageError, setDriverPercentageError] = useState<string | null>(null);
-  const defaultSalaryCategory = categories?.find(c => c.name.toLowerCase().includes("salari")) ?? null;
+  // Sin acentos: la categoría sembrada es "Salário". El back usa la misma regla cuando no
+  // llega categoría, así que el selector muestra lo que se va a guardar.
+  const defaultSalaryCategory = categories?.find(c => normalizeText(c.name).includes("salari")) ?? null;
   const [salaryCategoryId, setSalaryCategoryId] = useState<string | null>(defaultSalaryCategory?.id ?? null);
 
   useEffect(() => {
@@ -335,26 +339,11 @@ export default function AddIncomeForm({
                 {categories && categories.length > 0 && (
                   <Field>
                     <Label>Categoría del egreso</Label>
-                    <Select
-                      items={[
-                        { label: "Sin categoría", value: "none" },
-                        ...categories.map(c => ({ label: c.name, value: c.id })),
-                      ]}
-                      value={salaryCategoryId ?? "none"}
-                      onValueChange={(v) => setSalaryCategoryId(v === "none" ? null : v)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Seleccionar categoría" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="none">Sin categoría</SelectItem>
-                          {categories.map(c => (
-                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                    <ExpenseCategorySelect
+                      categories={categories}
+                      value={salaryCategoryId}
+                      onChange={setSalaryCategoryId}
+                    />
                   </Field>
                 )}
               </>

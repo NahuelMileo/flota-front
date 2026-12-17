@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import type { Truck } from "@/types/truck"
 import type { ExpenseCategory } from "@/types/expense-category"
+import { ExpenseCategorySelect } from "@/components/expense-category-select"
 
 const MONTHS_OPTIONS = [
   { label: "Enero", value: "1" },
@@ -89,7 +90,6 @@ function FixedCostForm({
   const scope = useWatch({ control, name: "scope" })
   const [selectedTruckId, setSelectedTruckId] = useState<string>("")
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }))
 
   async function onSubmit(data: FixedFormValues) {
     const resolvedTruckId = truckId ?? (data.scope === "PerTruck" ? selectedTruckId || null : null)
@@ -127,24 +127,11 @@ function FixedCostForm({
         </Field>
         <Field>
           <Label>Categoría</Label>
-          <Select
-            items={categoryItems}
-            value={expenseCategoryId ?? null}
-            onValueChange={(v) => setValue("expenseCategoryId", v === "none" ? null : (v ?? null))}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Seleccionar categoría" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {categoryItems.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <ExpenseCategorySelect
+            categories={categories}
+            value={expenseCategoryId}
+            onChange={(v) => setValue("expenseCategoryId", v)}
+          />
           <FieldError errors={[errors.expenseCategoryId]} />
         </Field>
         <Field>

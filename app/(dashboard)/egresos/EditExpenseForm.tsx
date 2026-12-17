@@ -25,17 +25,16 @@ import {
 import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
+import { ExpenseCategorySelect } from "@/components/expense-category-select";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Expense } from "./columns";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { asksForOptionalKilometers } from "@/lib/expense-category-rules";
+import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules";
 
 type ActiveTrip = { id: string; origin: string; destination: string };
-
-const FUEL_CATEGORY_NAMES = new Set(["Gasoil", "Arla 32", "Arla32", "Aceite"])
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -103,7 +102,6 @@ export default function EditExpenseForm({
     })),
   ];
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }));
 
   const {
     register,
@@ -128,7 +126,7 @@ export default function EditExpenseForm({
 
   const currentCategoryId = watch("expenseCategoryId");
   const currentCategory = categories.find((c) => c.id === currentCategoryId);
-  const isFuelType = currentCategory ? FUEL_CATEGORY_NAMES.has(currentCategory.name) : false;
+  const isFuelType = isFuelCategory(currentCategory?.name);
   const asksForKm = asksForOptionalKilometers(currentCategory?.name);
 
   function onSubmit(data: ExpenseFormValues) {
@@ -287,25 +285,12 @@ export default function EditExpenseForm({
             name="expenseCategoryId"
             control={control}
             render={({ field }) => (
-              <Select
-                items={categoryItems}
+              <ExpenseCategorySelect
+                categories={categories}
+                value={field.value}
+                onChange={field.onChange}
                 disabled={isMaintenance}
-                value={field.value ?? null}
-                onValueChange={(value) => field.onChange(value === "none" ? null : value)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Seleccionar categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {categoryItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              />
             )}
           />
           <FieldError errors={[errors.expenseCategoryId]} />

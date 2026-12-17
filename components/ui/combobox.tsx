@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactElement } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { normalizeText } from "@/lib/normalize-text";
 import { cn } from "@/lib/utils";
 
 export type ComboboxOption = { label: string; value: string };
@@ -17,6 +18,7 @@ export function Combobox({
   emptyMessage = "Sin resultados.",
   disabled,
   className,
+  trigger,
 }: {
   options: ComboboxOption[];
   value: string;
@@ -26,6 +28,8 @@ export function Combobox({
   emptyMessage?: string;
   disabled?: boolean;
   className?: string;
+  /** Reemplaza el botón con forma de campo (ej. los filtros de listado). */
+  trigger?: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -35,7 +39,7 @@ export function Combobox({
   const filtered = useMemo(
     () =>
       options.filter((o) =>
-        o.label.toLowerCase().includes(search.toLowerCase())
+        normalizeText(o.label).includes(normalizeText(search.trim()))
       ),
     [options, search]
   );
@@ -53,7 +57,7 @@ export function Combobox({
     >
       <PopoverTrigger
         render={
-          <button
+          trigger ?? <button
             type="button"
             disabled={disabled}
             className={cn(

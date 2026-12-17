@@ -17,17 +17,16 @@ import {
 import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
+import { ExpenseCategorySelect } from "@/components/expense-category-select";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Expense } from "./columns";
-import { asksForOptionalKilometers } from "@/lib/expense-category-rules";
+import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules";
 
 type ActiveTrip = { id: string; origin: string; destination: string };
-
-const FUEL_CATEGORY_NAMES = new Set(["Gasoil", "Arla32", "Arla 32", "Aceite"]);
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -139,7 +138,6 @@ export default function AddExpenseForm({
     })),
   ];
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }));
 
   const {
     register,
@@ -165,7 +163,7 @@ export default function AddExpenseForm({
   const isInstallmentPlan = !!onInstallmentsCreated && watchedInstallments > 1;
   const hasAnyFuel = watchedItems.some((item) => {
     const cat = categories.find((c) => c.id === item.expenseCategoryId);
-    return cat ? FUEL_CATEGORY_NAMES.has(cat.name) : false;
+    return isFuelCategory(cat?.name);
   });
   // Mantenimiento y borracharia también piden km (opcional): actualizan el odómetro y los avisos.
   const hasAnyOptionalKm = watchedItems.some((item) => {
@@ -336,7 +334,7 @@ export default function AddExpenseForm({
         {fields.map((field, index) => {
           const itemCatId = watchedItems[index]?.expenseCategoryId;
           const itemCat = categories.find((c) => c.id === itemCatId);
-          const isItemFuel = itemCat ? FUEL_CATEGORY_NAMES.has(itemCat.name) : false;
+          const isItemFuel = isFuelCategory(itemCat?.name);
 
           return (
             // Con un solo gasto la caja era marco por el marco; con varios, una regla
@@ -420,26 +418,11 @@ export default function AddExpenseForm({
                     name={`items.${index}.expenseCategoryId`}
                     control={control}
                     render={({ field }) => (
-                      <Select
-                        items={categoryItems}
-                        value={field.value ?? null}
-                        onValueChange={(value) =>
-                          field.onChange(value === "none" ? null : value)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Seleccionar categoría" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categoryItems.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                      <ExpenseCategorySelect
+                        categories={categories}
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
                     )}
                   />
                   <FieldError errors={[errors.items?.[index]?.expenseCategoryId]} />
