@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { copyText } from "@/lib/clipboard"
 import { fetchWithAuth } from "@/lib/api"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -72,7 +73,10 @@ function InviteCodeSection() {
 
   async function handleCopy() {
     if (!joinCode) return
-    await navigator.clipboard.writeText(joinCode.code)
+    if (!(await copyText(joinCode.code))) {
+      toast.error("No se pudo copiar. Copialo a mano.")
+      return
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

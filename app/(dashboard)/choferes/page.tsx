@@ -11,6 +11,7 @@ import { FilterSelect } from "@/components/filter-select"
 import { TruckPlate } from "@/components/truck-plate"
 import { StatusPill } from "@/components/driver/photo"
 import { ReviewSheet } from "@/components/driver/review-sheet"
+import { copyText } from "@/lib/clipboard"
 import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, submissionPhotoUrl } from "@/lib/driver"
 import type { Driver, DriverSubmission } from "@/types/driver"
@@ -233,7 +234,10 @@ function Drivers() {
               variant="outline"
               size="sm"
               onClick={async () => {
-                await navigator.clipboard.writeText(invite.code)
+                if (!(await copyText(invite.code))) {
+                  toast.error("No se pudo copiar. Copialo a mano.")
+                  return
+                }
                 setCopied(true)
               }}
             >
