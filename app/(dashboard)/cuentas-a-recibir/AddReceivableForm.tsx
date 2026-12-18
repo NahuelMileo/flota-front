@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
   ReceivableFormFields,
   receivableSchema,
+  toReceivableBody,
   todayIso,
   useActiveTrip,
   type ReceivableFormValues,
@@ -51,8 +52,7 @@ export default function AddReceivableForm({
       const res = await fetchWithAuth(`/api/receivables`, {
         method: "POST",
         body: JSON.stringify({
-          ...data,
-          notes: data.notes?.trim() ? data.notes.trim() : null,
+          ...toReceivableBody(data),
           tripId: activeTrip?.id ?? null,
         }),
       });

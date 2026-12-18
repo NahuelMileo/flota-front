@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { usePendingReceipts } from "@/lib/pending-receipts"
+import { usePendingTrips } from "@/lib/pending-trips"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
@@ -30,6 +31,11 @@ export function MobileBottomNav() {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
   const pendingReceipts = usePendingReceipts()?.length ?? 0
+  const pendingTrips = usePendingTrips()?.length ?? 0
+  const badges: Record<string, { count: number; label: string }> = {
+    "/trips": { count: pendingTrips, label: "viajes por completar" },
+    "/egresos": { count: pendingReceipts, label: "comprobantes por cargar" },
+  }
 
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
   const activeInBar = ITEMS.some((item) => isActive(item.url))
@@ -58,10 +64,10 @@ export function MobileBottomNav() {
               >
                 <span className="relative">
                   <Icon aria-hidden className={cn("size-5", active && "stroke-[2.25]")} />
-                  {item.url === "/egresos" && pendingReceipts > 0 && (
+                  {badges[item.url]?.count > 0 && (
                     <span className="absolute -top-1 left-3.5 min-w-4 rounded-full bg-foreground px-1 text-center text-[10px] leading-4 text-background tabular-nums">
-                      {pendingReceipts}
-                      <span className="sr-only"> comprobantes por cargar</span>
+                      {badges[item.url].count}
+                      <span className="sr-only"> {badges[item.url].label}</span>
                     </span>
                   )}
                 </span>

@@ -24,8 +24,10 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 import { usePendingReceipts } from "@/lib/pending-receipts";
+import { usePendingTrips } from "@/lib/pending-trips";
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pendingReceipts = usePendingReceipts();
+  const pendingTrips = usePendingTrips();
   const [userInfo, setUserInfo] = useState({
     username: "",
     email: "",
@@ -55,7 +57,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         label: "Operación",
         items: [
           { title: "Dashboard", url: "/dashboard", icon: <LayoutDashboardIcon /> },
-          { title: "Viajes", url: "/trips", icon: <MapPin /> },
+          { title: "Viajes", url: "/trips", icon: <MapPin />, badge: pendingTrips?.length },
           { title: "Camiones", url: "/camiones", icon: <TruckIcon /> },
           { title: "Mantenimientos", url: "/mantenimientos", icon: <Wrench /> },
           { title: "Vencimientos", url: "/vencimientos", icon: <CalendarClock /> },

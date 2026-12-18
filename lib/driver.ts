@@ -32,6 +32,14 @@ export function formatKm(km: number | null | undefined) {
   return km == null ? "—" : `${km.toLocaleString("es-UY", { maximumFractionDigits: 0 })} km`
 }
 
+/**
+ * La foto puede leerse mal (un dígito de menos, decimales): avisar si no cierra con la última
+ * lectura del camión, sin bloquear (el odómetro pudo cambiarse).
+ */
+export function kmLooksWrong(km: number | null, truckCurrentKm: number | null) {
+  return km != null && truckCurrentKm != null && (km < truckCurrentKm || km > truckCurrentKm + 20000)
+}
+
 /** URL de una foto de la bandeja. Un <img> manda la cookie de sesión (mismo sitio). */
 export function submissionPhotoUrl(submissionId: string, photoId: string) {
   return apiUrl(`/api/driver-submissions/${submissionId}/photos/${photoId}`)

@@ -23,6 +23,7 @@ import EditTripForm from "./EditTripForm";
 import { FilterSelect } from "@/components/filter-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { TripsToComplete } from "@/components/driver/trips-to-complete";
 import { useRetained } from "@/hooks/use-retained";
 
 
@@ -134,6 +135,8 @@ export default function TripsPage() {
   // ================= UI =================
   return (
     <div className="p-4 md:p-6 flex flex-col gap-4">
+      <TripsToComplete onCompleted={fetchTrips} />
+
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect

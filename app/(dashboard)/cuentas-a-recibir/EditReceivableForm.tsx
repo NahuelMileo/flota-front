@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
   ReceivableFormFields,
   receivableSchema,
+  toReceivableBody,
   useActiveTrip,
   type ReceivableFormValues,
 } from "./ReceivableFormFields";
@@ -48,6 +49,8 @@ export default function EditReceivableForm({
       advanceAmount: receivable.advanceAmount,
       balanceAmount: receivable.balanceAmount,
       tollAmount: receivable.tollAmount,
+      advanceDueOn: receivable.items.find((i) => i.kind === "Advance")?.dueOn ?? "",
+      balanceDueOn: receivable.items.find((i) => i.kind === "Balance")?.dueOn ?? "",
       notes: receivable.notes ?? "",
     },
   });
@@ -57,8 +60,7 @@ export default function EditReceivableForm({
       const res = await fetchWithAuth(`/api/receivables/${receivable.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          ...data,
-          notes: data.notes?.trim() ? data.notes.trim() : null,
+          ...toReceivableBody(data),
           tripId: receivable.tripId,
         }),
       });

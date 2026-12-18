@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { BellIcon } from "lucide-react"
+import Link from "next/link"
+import { BellIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -12,6 +13,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet"
+import { usePendingTrips } from "@/lib/pending-trips"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useMaintenanceAlerts } from "@/hooks/use-maintenance-alerts"
@@ -30,7 +32,13 @@ export function NotificationsBell() {
   const maintenance = useMaintenanceAlerts()
   const dueDates = useDueDateReminders()
 
-  const unreadCount = maintenance.unreadCount + dueDates.unreadCount
+  // Los viajes no se marcan como leídos: son trabajo de la oficina y se van al completarlos. Al
+  // contador suman solo los que nadie revisó (sin km), para que no quede prendido por un cobro
+  // que se carga más adelante.
+  const pendingTrips = usePendingTrips() ?? []
+  const newTrips = pendingTrips.filter((t) => t.missingKm)
+
+  const unreadCount = maintenance.unreadCount + dueDates.unreadCount + newTrips.length
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
@@ -55,6 +63,28 @@ export function NotificationsBell() {
   )
 
   const description = unreadCount > 0 ? `${unreadCount} sin leer` : "Vencimientos y mantenimientos"
+
+  const trips = pendingTrips.length > 0 && (
+    <Link
+      href="/trips"
+      onClick={() => setOpen(false)}
+      className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors duration-(--dur-fast) hover:bg-muted"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">
+          {newTrips.length === 1
+            ? `${newTrips[0].driverName} inició un viaje con el ${newTrips[0].truckLicensePlate}`
+            : newTrips.length > 1
+              ? `${newTrips.length} choferes iniciaron un viaje`
+              : pendingTrips.length === 1
+                ? "1 viaje por completar"
+                : `${pendingTrips.length} viajes por completar`}
+        </span>
+        <span className="block text-xs text-muted-foreground">Completar en Viajes</span>
+      </span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
+  )
 
   const tabs = (
     <div role="group" aria-label="Tipo de notificación" className="grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5">
@@ -117,6 +147,7 @@ export function NotificationsBell() {
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
           <div className="space-y-2 px-4 pb-4">
+            {trips}
             {tabs}
             {list}
           </div>
@@ -133,6 +164,7 @@ export function NotificationsBell() {
           <p className="text-sm font-medium">Notificaciones</p>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
+        {trips}
         {tabs}
         {list}
       </PopoverContent>

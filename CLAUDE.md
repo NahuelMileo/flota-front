@@ -82,6 +82,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Viajes (`/trips`)
 
+- **Viajes por completar** (`components/driver/trips-to-complete.tsx`), arriba de todo y de todos los meses: los que inició un chofer y a los que les faltan los km, la ruta o el cobro. Se completan en una sola pantalla (foto a la izquierda; km, ruta y cuenta a recibir a la derecha) → POST `/api/trips/{id}/complete`. Todo es opcional: se guarda lo que se sabe y el viaje sigue en la lista. El cobro se puede dejar para "Después" o marcar "No lleva" (vuelve vacío). Cada tramo es un viaje: SP → MVD es uno y MVD → SP otro.
 - Filtros: por camión, por estado, y checkbox "Solo viajes abiertos" (InProgress) — activo por defecto muestra todos
 - Viajes con estado InProgress o Scheduled siempre se muestran independientemente del filtro de mes
 - Cantidad de viajes y km recorridos como línea de contexto sobre la tabla — sin cards
@@ -149,6 +150,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - **Cada celda de monto es clickeable:** roja → POST `/api/receivables/{id}/collect`; verde → confirmación → DELETE `/api/receivables/{id}/collect/{kind}`. Ambos endpoints devuelven la cuenta actualizada, así que se reemplaza la fila sin refetchear
 - El pintado se aplica con la prop `getCellStyle` de `DataTable` (opcional, la usa solo esta pantalla), alimentada por `getReceivableCellStyle()` de `columns.tsx`
 - **El estado de cobro es derivado:** no hay flag; un ítem está cobrado si existe un `Income` de esa cuenta con ese `receivableKind`. Cobrar crea el ingreso, deshacer lo borra
+- **Fecha de cobro prevista** (`dueOn` de cada ítem), opcional y escrita a mano, para adelanto y saldo: la celda pendiente muestra "Para el …" o "Atrasado, era el …"
 - Alta/Edición: cliente y camión (requeridos), fecha, moneda, valor del flete, adelanto, saldo, peaje. Funciona en los dos sentidos, siempre en los `onChange` (nunca en efectos, para no pisar una cuenta existente al abrirla):
   - Tipear el flete precarga el 70/30 de lo que queda sin el peaje, editable
   - Tipear adelanto, saldo o peaje recalcula el flete como la suma de los tres: se puede dejar el flete vacío y cargar las partes
@@ -219,7 +221,8 @@ El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas 
 - Las fotos de la bandeja son `<img src>` directo a `/api/driver-submissions/{id}/photos/{photoId}` (la cookie viaja porque es el mismo sitio).
 - `/choferes` tiene dos pestañas. Bandeja: inicios y fines de viaje pendientes, y todo lo confirmado o descartado, con `ReviewSheet`. Choferes: invitar con un código de 24 h que ya trae el camión, y cambiar el camión de cada chofer. Solo el dueño gestiona choferes (si no, se ve un aviso).
 - Los comprobantes se cargan en **`/egresos`**, en cadena: aviso "N comprobantes por cargar" (de todos los meses, sin el filtro de mes) → `PendingReceipts` (`components/driver/receipt-queue.tsx`). A la izquierda la pila de fotos (`receipt-stack.tsx`: 3 visibles, la de arriba es la actual), a la derecha `AddExpenseForm` con la prop `receipt`, que guarda uno o varios egresos en un solo pedido. "Dejar para después" la manda al final. Los peajes no se imputan al viaje (`isTollCategory`).
-- La cantidad pendiente sale de un solo estado, `lib/pending-receipts.ts`: aviso, sidebar y barra del celular.
+- Lo pendiente de los choferes sale de un solo estado por tipo (`lib/pending-store.ts`; `pending-receipts.ts` y `pending-trips.ts`): aviso, sidebar, barra del celular y campanita. Se refetchea en vivo con el evento `DriverActivityChanged` y al volver a la pestaña.
+- La campanita suma los viajes que nadie revisó (sin km); no se marcan como leídos, se van al completarlos.
 - Descartar no borra la foto (el chofer suele tirar el papel): se recupera desde `/choferes` → Descartados → "Volver a pendientes". Cada egreso con `driverSubmissionId` tiene un botón para ver su comprobante.
 - El prototipo (`/chofer`, `/bandeja`, `lib/driver-prototype-store.ts`) sigue en su lugar y no se usa desde acá. Se reusaron la foto y la revisión.
 

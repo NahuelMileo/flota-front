@@ -123,6 +123,11 @@ function AmountCell({
                 </motion.span>
               )}
             </AnimatePresence>
+            {!isCollected && item.dueOn && (
+              <span className="block text-xs font-normal tabular-nums opacity-90">
+                {item.dueOn < todayIso() ? "Atrasado, era el" : "Para el"} {formatDate(item.dueOn)}
+              </span>
+            )}
           </button>
         }
       />

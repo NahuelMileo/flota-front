@@ -12,8 +12,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { TruckPlate } from "@/components/truck-plate"
 import { PhotoView, StatusPill } from "@/components/driver/photo"
 import { fetchWithAuth, errorMessage } from "@/lib/api"
-import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, formatKm, submissionPhotoUrl } from "@/lib/driver"
+import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, formatKm, kmLooksWrong, submissionPhotoUrl } from "@/lib/driver"
 import { refreshPendingReceipts } from "@/lib/pending-receipts"
+import { refreshPendingTrips } from "@/lib/pending-trips"
 import { useRetained } from "@/hooks/use-retained"
 import type { DriverSubmission } from "@/types/driver"
 
@@ -56,10 +57,6 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
   const [discarding, setDiscarding] = useState(false)
   const [busy, setBusy] = useState(false)
   const kmValue = km.trim() ? Number(km.replace(/\D/g, "")) : null
-  // La foto puede leerse mal (un dígito de menos, decimales): avisar si no cierra con la
-  // última lectura del camión, sin bloquear (el odómetro pudo cambiarse).
-  const kmLooksWrong =
-    isTrip && kmValue != null && s.truckCurrentKm != null && (kmValue < s.truckCurrentKm || kmValue > s.truckCurrentKm + 20000)
 
   async function post(path: string, body: unknown, success: string) {
     setBusy(true)
@@ -70,7 +67,8 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
       })
       if (!res.ok) throw new Error(await errorMessage(res, "No se pudo guardar"))
       toast.success(success)
-      if (!isTrip) refreshPendingReceipts()
+      if (isTrip) refreshPendingTrips()
+      else refreshPendingReceipts()
       onDone()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar")
@@ -198,7 +196,7 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
                   onChange={(e) => setKm(e.target.value)}
                   placeholder="Ej: 412350"
                 />
-                {kmLooksWrong && (
+                {kmLooksWrong(kmValue, s.truckCurrentKm) && (
                   <p className="flex items-start gap-1.5 text-xs text-warning">
                     <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                     No cierra con la última lectura ({formatKm(s.truckCurrentKm)}). Revisá que no falte un dígito.

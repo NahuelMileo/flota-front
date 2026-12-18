@@ -65,6 +65,30 @@ export type DriverSubmission = {
   photos: { id: string; kind: DriverPhotoKind }[]
 }
 
+/** Viaje iniciado por un chofer al que la oficina le debe cargar algo. */
+export type TripToComplete = {
+  id: string
+  /** yyyy-MM-dd */
+  departureDate: string
+  status: TripStatus
+  /** null mientras está "A definir" */
+  origin: string | null
+  destination: string | null
+  truckId: string
+  truckLicensePlate: string
+  truckColor: string | null
+  truckCurrentKm: number | null
+  driverName: string
+  submissionId: string
+  photoId: string | null
+  startedAtUtc: string
+  reportedKm: number | null
+  note: string | null
+  missingKm: boolean
+  missingRoute: boolean
+  missingReceivable: boolean
+}
+
 export type Driver = {
   id: string
   username: string
