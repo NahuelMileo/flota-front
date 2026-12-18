@@ -91,6 +91,7 @@ function buildTripColumns(): ColumnDef<Trip>[] {
     {
       id: "route",
       header: "Ruta",
+      meta: { mobile: "primary" },
       cell: ({ row }) => `${row.original.origin} → ${row.original.destination}`,
     },
     {
@@ -242,7 +243,7 @@ function buildExpenseColumns(
     },
     {
       accessorKey: "categoryName",
-      header: "Tipo",
+      header: "Categoría",
       cell: ({ row }) => (
         (row.getValue("categoryName") as string | null) ? (
           <span className="text-sm">{row.getValue("categoryName") as string}</span>
@@ -454,18 +455,22 @@ export default function TruckDetailPage() {
 
 
   return (
-    <div className="p-6 flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Link href="/camiones" className="text-muted-foreground hover:text-foreground transition-colors">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Link
+          href="/camiones"
+          aria-label="Volver a camiones"
+          className="-m-2 p-2 text-muted-foreground hover:text-foreground transition-colors"
+        >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         {isLoading ? (
           <Skeleton className="h-7 w-48" />
         ) : truck ? (
-          <h1 className="text-xl font-bold">
+          <h1 className="min-w-0 text-xl font-bold">
             {truck.licensePlate}
             {truck.model && (
-              <span className="font-normal text-muted-foreground ml-2">
+              <span className="block text-base font-normal text-muted-foreground sm:ml-2 sm:inline sm:text-xl">
                 — {truck.model}{truck.year ? ` (${truck.year})` : ""}
               </span>
             )}
@@ -485,7 +490,7 @@ export default function TruckDetailPage() {
         {truck && (
           <Link
             href={`/camiones/${id}/costos`}
-            className="ml-auto text-sm font-medium text-muted-foreground border rounded-md px-3 py-1.5 hover:bg-muted transition-colors"
+            className="ml-auto shrink-0 whitespace-nowrap text-sm font-medium text-muted-foreground border rounded-md px-3 py-1.5 hover:bg-muted transition-colors"
           >
             Costos fijos
           </Link>

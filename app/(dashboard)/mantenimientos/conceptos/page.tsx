@@ -78,7 +78,7 @@ export default function ConceptsPage() {
 
   // ================= UI =================
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
           <Link href="/mantenimientos">

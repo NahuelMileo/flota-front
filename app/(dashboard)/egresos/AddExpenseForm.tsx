@@ -242,15 +242,18 @@ export default function AddExpenseForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <FieldGroup>
-        <Field>
+      {/* Fecha y camión comparten fila: son los datos comunes a todos los gastos y en el
+          celular dos campos apilados empujaban el valor y la categoría fuera de pantalla. */}
+      <FieldGroup className="pb-0">
+        <div className="grid grid-cols-2 gap-3">
+        <Field className="min-w-0">
           <Label>Fecha</Label>
           <Input {...register("date")} type="date" />
           <FieldError errors={[errors.date]} />
         </Field>
 
         {defaultTruckId ? (
-          <Field>
+          <Field className="min-w-0">
             <Label>Camión</Label>
             <Input
               disabled
@@ -259,7 +262,7 @@ export default function AddExpenseForm({
             />
           </Field>
         ) : (
-          <Field>
+          <Field className="min-w-0">
             <Label>Camión{isInstallmentPlan ? "" : " (opcional)"}</Label>
             <Controller
               name="truckId"
@@ -294,6 +297,7 @@ export default function AddExpenseForm({
             <FieldError errors={[errors.truckId]} />
           </Field>
         )}
+        </div>
 
         {onInstallmentsCreated && (
           <Field>
@@ -330,7 +334,7 @@ export default function AddExpenseForm({
         )}
       </FieldGroup>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-5 space-y-3">
         {fields.map((field, index) => {
           const itemCatId = watchedItems[index]?.expenseCategoryId;
           const itemCat = categories.find((c) => c.id === itemCatId);
@@ -361,56 +365,54 @@ export default function AddExpenseForm({
                 </div>
               )}
 
-              <FieldGroup>
-                <Field>
-                  <Label>Nombre</Label>
-                  <Input
-                    {...register(`items.${index}.name`)}
-                    placeholder="Ej: Nafta viaje Montevideo"
-                  />
-                  <FieldError errors={[errors.items?.[index]?.name]} />
-                </Field>
-
+              {/* Orden de carga: lo que siempre se completa (valor, categoría) va primero y
+                  el nombre, que es opcional, al final. */}
+              <FieldGroup className="py-0">
                 <Field>
                   <Label>Valor</Label>
-                  <Input
-                    {...register(`items.${index}.value`, {
-                      setValueAs: (v) =>
-                        v === "" || v === null || v === undefined
-                          ? undefined
-                          : parseFloat(String(v).replace(",", ".")),
-                    })}
-                    type="number"
-                    step="0.01"
-                    placeholder="12000"
-                  />
+                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                    <Input
+                      {...register(`items.${index}.value`, {
+                        setValueAs: (v) =>
+                          v === "" || v === null || v === undefined
+                            ? undefined
+                            : parseFloat(String(v).replace(",", ".")),
+                      })}
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="12000"
+                    />
+                    <Controller
+                      name={`items.${index}.currency`}
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          items={currencyItems}
+                          value={field.value}
+                          onValueChange={(value) => field.onChange(value ?? "BRL")}
+                        >
+                          <SelectTrigger className="w-full" aria-label="Moneda">
+                            {/* Solo el código: "BRL — Real brasileño" no entra al lado del valor. */}
+                            <SelectValue placeholder="Moneda">
+                              {(value: string | null) => value ?? "Moneda"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {currencyItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </div>
                   <FieldError errors={[errors.items?.[index]?.value]} />
                 </Field>
-
-                <Controller
-                  name={`items.${index}.currency`}
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      items={currencyItems}
-                      value={field.value}
-                      onValueChange={(value) => field.onChange(value ?? "BRL")}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Seleccionar moneda" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {currencyItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
 
                 <Field>
                   <Label>Categoría</Label>
@@ -426,6 +428,15 @@ export default function AddExpenseForm({
                     )}
                   />
                   <FieldError errors={[errors.items?.[index]?.expenseCategoryId]} />
+                </Field>
+
+                <Field>
+                  <Label>Nombre</Label>
+                  <Input
+                    {...register(`items.${index}.name`)}
+                    placeholder="Ej: Diesel viaje Montevideo"
+                  />
+                  <FieldError errors={[errors.items?.[index]?.name]} />
                 </Field>
 
                 {isItemFuel && !isInstallmentPlan && (
@@ -476,7 +487,7 @@ export default function AddExpenseForm({
           className="mt-3 w-full"
           onClick={() => append(emptyItem())}
         >
-          + Agregar gasto
+          + Agregar otro gasto
         </Button>
       )}
 

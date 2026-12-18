@@ -335,7 +335,7 @@ export default function TripDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="p-4 md:p-6 space-y-6">
         <Skeleton className="h-10 w-32" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -344,7 +344,7 @@ export default function TripDetailPage() {
 
   if (!trip) {
     return (
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <p className="text-muted-foreground">Viaje no encontrado</p>
       </div>
     );
@@ -354,19 +354,21 @@ export default function TripDetailPage() {
   const statusColors = tripStatusColorMap[trip.status] || "bg-gray-100 text-gray-800 border-gray-300";
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2 sm:gap-4">
           <Button
             variant="ghost"
             size="icon"
+            className="-ml-2 shrink-0 sm:ml-0"
+            aria-label="Volver a viajes"
             onClick={() => router.push("/trips")}
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div>
-            <h1 className="text-2xl font-bold">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold break-words sm:text-2xl">
               {trip ? `${trip.origin} → ${trip.destination}` : 'Cargando...'}
             </h1>
             {/* Lo que era una card de ocho filas etiqueta/valor entra en una línea:
@@ -393,10 +395,11 @@ export default function TripDetailPage() {
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button
             variant="outline"
             size="icon"
+            aria-label="Editar viaje"
             onClick={() => setIsEditDialogOpen(true)}
           >
             <Edit2 className="h-4 w-4" />
@@ -404,7 +407,7 @@ export default function TripDetailPage() {
           <AlertDialog>
             <AlertDialogTrigger
               render={
-                <Button variant="outline" size="icon">
+                <Button variant="outline" size="icon" aria-label="Eliminar viaje">
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               }

@@ -66,7 +66,7 @@ export function getColumns(
     },
     {
       accessorKey: "categoryName",
-      header: "Tipo",
+      header: "Categoría",
       cell: ({ row }) => {
         const name = row.getValue("categoryName") as string | null;
         return name ? <span className="text-sm">{name}</span> : <span className="text-sm text-muted-foreground">Sin categoría</span>;

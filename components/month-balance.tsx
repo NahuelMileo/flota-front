@@ -38,7 +38,9 @@ export function MonthBalance({
 }: Props) {
   const balance = income - expense
   const margin = income > 0 ? Math.round((balance / income) * 100) : 0
-  const expenseRatio = income > 0 ? Math.min(expense / income, 1) : 0
+  // Sin ingresos, todo lo que hubo fue gasto: la barra va entera en rojo. Con 0 quedaba
+  // entera en verde, que se lee como "todo ganancia" justo cuando hay pérdida.
+  const expenseRatio = income > 0 ? Math.min(expense / income, 1) : expense > 0 ? 1 : 0
   const isProfit = balance >= 0
 
   if (income === 0 && expense === 0) {

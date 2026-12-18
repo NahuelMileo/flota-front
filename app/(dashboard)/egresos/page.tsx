@@ -207,7 +207,9 @@ export default function ExpensePage() {
   // ================= FILTER OPTIONS =================
   // ================= UI =================
   return (
-    <div className="p-6 flex flex-col gap-4">
+    // pb-20 en el celular: deja lugar al botón fijo de "Agregar egreso", que va encima de la
+    // barra de navegación (el layout ya reserva el alto de la barra).
+    <div className="p-4 pb-20 md:p-6 flex flex-col gap-4">
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect
@@ -231,7 +233,15 @@ export default function ExpensePage() {
           searchable
         />
         <Sheet open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <SheetTrigger render={<Button className="ml-auto">Añadir egreso</Button>} />
+          {/* Cargar un egreso es lo que más se hace desde el celular: ahí el botón queda fijo
+              abajo, al alcance del pulgar, en vez de solo en un renglón entre los filtros. */}
+          <SheetTrigger
+            render={
+              <Button className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-11 shadow-lg md:static md:ml-auto md:h-8 md:shadow-none">
+                Agregar egreso
+              </Button>
+            }
+          />
 
           <SheetContent className="overflow-y-auto">
             <SheetHeader>

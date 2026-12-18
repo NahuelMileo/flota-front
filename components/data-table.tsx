@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  Cell,
   ColumnDef,
   flexRender,
   getCoreRowModel,
@@ -17,6 +18,7 @@ import { ChevronUp, ChevronDown, ChevronsUpDown, Download, Search } from "lucide
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 import {
   Table,
@@ -111,6 +113,7 @@ export function DataTable<TData, TValue>({
   initialSorting,
   toolbarAction,
 }: DataTableProps<TData, TValue>) {
+  const isMobile = useIsMobile()
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? [])
   const [searchInput, setSearchInput] = useState("")
   const [globalFilter, setGlobalFilter] = useState("")
@@ -231,8 +234,8 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="fv-rise flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <div className="relative max-w-xs flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-auto sm:max-w-xs sm:flex-1">
           <Search
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -258,6 +261,16 @@ export function DataTable<TData, TValue>({
           </div>
         )}
       </div>
+      {isMobile ? (
+        <MobileRowList
+          rows={table.getRowModel().rows.map((row) => ({
+            id: row.id,
+            cells: row.getVisibleCells(),
+            fresh: freshRows.has(row.id),
+          }))}
+          emptyMessage={emptyMessage}
+        />
+      ) : (
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -327,6 +340,7 @@ export function DataTable<TData, TValue>({
           </TableBody>
         </Table>
       </div>
+      )}
       {pageCount > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span className="tabular-nums">
@@ -343,5 +357,80 @@ export function DataTable<TData, TValue>({
         </div>
       )}
     </div>
+  )
+}
+
+/*
+  En el celular una tabla de 6-8 columnas no entra: se cortaba a la derecha y había que
+  deslizarla de costado sin ver los encabezados. Debajo de 768px cada fila pasa a ser un
+  ítem de lista: el dato principal arriba, la cifra a la derecha, las acciones al final y
+  el resto en un renglón chico "Encabezado valor". El rol de cada columna se puede fijar
+  con `meta.mobile` (ver types/tanstack-table.d.ts); sin eso se deduce del id.
+*/
+type MobileRow<TData> = { id: string; cells: Cell<TData, unknown>[]; fresh: boolean }
+
+function isEmptyValue(cell: Cell<unknown, unknown>) {
+  // Las columnas con accessor permiten saber si el dato falta y ahorrarse un "Km —".
+  if (!("accessorFn" in cell.column.columnDef) && !("accessorKey" in cell.column.columnDef)) return false
+  const value = cell.getValue()
+  return value == null || value === ""
+}
+
+function MobileRowList<TData>({ rows, emptyMessage }: { rows: MobileRow<TData>[]; emptyMessage: string }) {
+  if (rows.length === 0) {
+    return <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+  }
+
+  return (
+    <ul className="divide-y border-y">
+      {rows.map(({ id, cells, fresh }) => {
+        const role = (cell: Cell<TData, unknown>) => cell.column.columnDef.meta?.mobile
+        const visible = cells.filter((c) => role(c) !== "hidden")
+        const actions = visible.find((c) => c.column.id === "actions")
+        const data = visible.filter((c) => c !== actions)
+        const primary = data.find((c) => role(c) === "primary") ?? data.find((c) => role(c) !== "amount" && c.column.id !== "value")
+        const amount = data.find((c) => role(c) === "amount") ?? data.find((c) => c.column.id === "value" && role(c) === undefined)
+        const rest = data.filter((c) => c !== primary && c !== amount && !isEmptyValue(c as Cell<unknown, unknown>))
+
+        return (
+          <li key={id} className={`flex items-start gap-3 py-3 ${fresh ? "fv-flash" : ""}`}>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0 text-sm font-medium break-words">
+                  {primary && flexRender(primary.column.columnDef.cell, primary.getContext())}
+                </div>
+                {amount && (
+                  <div className="shrink-0 text-sm font-medium tabular-nums">
+                    {flexRender(amount.column.columnDef.cell, amount.getContext())}
+                  </div>
+                )}
+              </div>
+              {rest.length > 0 && (
+                <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {rest.map((cell) => {
+                    const header = cell.column.columnDef.header
+                    return (
+                      <div key={cell.id} className="flex min-w-0 items-center gap-1">
+                        {typeof header === "string" && header && (
+                          <dt className="text-muted-foreground">{header}</dt>
+                        )}
+                        <dd className="min-w-0 tabular-nums">
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </dd>
+                      </div>
+                    )
+                  })}
+                </dl>
+              )}
+            </div>
+            {actions && (
+              <div className="-my-1 shrink-0">
+                {flexRender(actions.column.columnDef.cell, actions.getContext())}
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

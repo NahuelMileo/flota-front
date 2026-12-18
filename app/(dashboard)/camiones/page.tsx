@@ -117,7 +117,7 @@ export default function TruckPage() {
   )
 
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       {/* Edit dialog */}
       <Dialog open={!!editingTruck} onOpenChange={(open) => !open && setEditingTruck(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -147,7 +147,7 @@ export default function TruckPage() {
           searchPlaceholder="Buscar camión..."
           toolbarAction={
             <Sheet open={isAddSheetOpen} onOpenChange={setIsAddSheetOpen}>
-              <SheetTrigger render={<Button>Añadir camión</Button>} />
+              <SheetTrigger render={<Button>Agregar camión</Button>} />
               <SheetContent className="overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle>Agregar camión</SheetTitle>

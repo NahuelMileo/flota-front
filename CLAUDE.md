@@ -190,6 +190,24 @@ Cifras siempre con `tabular-nums`, si no las columnas de números bailan al camb
 
 ---
 
+## Celular (debajo de 768px, `useIsMobile`)
+
+El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas que ya están aplicadas:
+
+- **Navegación (`mobile-bottom-nav.tsx`):** barra fija abajo con Inicio, Viajes, Egresos, Camiones y "Más" (abre el sidebar con el resto). El contenedor del layout reserva su alto (`pb-[calc(4rem+env(safe-area-inset-bottom))]`) y `app/layout.tsx` exporta `viewportFit: "cover"` para que el safe area de iOS funcione. Lo activo va en `text-foreground`, no en color.
+- **Header (`site-header.tsx`):** primera fila título (cortado con `truncate`) + tema + campanita, sin el botón de menú (lo reemplaza "Más"); moneda y mes bajan a una segunda fila. Desde `md` es una sola fila con el botón de menú.
+- **Color:** los botones principales quedan neutros (`primary`). El verde ya significa utilidad/ingresos/al día (`success`); un botón verde de "Agregar egreso" mezclaría la señal.
+- **Margen de página:** `p-4 md:p-6` en el contenedor raíz de cada pantalla.
+- **`DataTable` como lista:** debajo de 768px cada fila es un ítem: dato principal arriba, cifra a la derecha, acciones al final y el resto como "Encabezado valor" en un renglón chico (los vacíos se omiten). El rol se deduce (primera columna = principal, id `value` = cifra, id `actions` = acciones) o se fija con `meta: { mobile: "primary" | "amount" | "hidden" }` (tipado en `types/tanstack-table.d.ts`). En celular no hay orden por columna: vale el `initialSorting`.
+- **Sheets:** ancho completo en el celular (`w-full`, `sm:w-3/4`); el sidebar móvil fija su propio ancho.
+- **Formulario de egreso:** fecha y camión en una fila; por gasto, valor + moneda (solo el código) en una fila, después categoría y al final el nombre.
+- **Egresos:** "Agregar egreso" es un botón fijo abajo (respeta `safe-area-inset-bottom`); va encima de la barra de navegación y la página suma `pb-20`. "Egresos por categoría" es un ranking con barras horizontales (8 visibles + "Ver N más"), no un gráfico de columnas.
+- **Configuración:** las secciones son una fila desplazable arriba, no la columna lateral.
+- **Detalles (viaje, camión, costos del camión):** flecha de volver alineada arriba, título `text-xl` en el celular, el modelo del camión baja a su propio renglón.
+- **Inputs de fecha en iOS:** `globals.css` les saca el ancho mínimo nativo de Safari, que los hacía salirse del panel.
+- Botones de alta: siempre "Agregar …", nunca "Añadir".
+- Pendiente: la matriz de `cost-table.tsx` sigue con scroll horizontal y primera columna fija (se rehace con el rework de costos fijos).
+
 ## Movimiento
 
 La landing tiene que impresionar; el dashboard lo abre alguien a las 6am para saber cuánto tiene que cobrar. Acá el movimiento sólo avisa que algo cambió y acusa el click — nada de scroll reveals ni lenis dentro del dashboard (eso vive sólo en `components/home/*`).

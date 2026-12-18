@@ -387,7 +387,7 @@ function CategoriesSection() {
         <Input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Nombre de la nueva categoría"
+          placeholder="Nueva categoría"
           maxLength={100}
           className="flex-1"
         />
@@ -630,20 +630,27 @@ export default function ConfiguracionPage() {
   ]
 
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">Administrá la configuración de tu empresa</p>
 
-      <div className="flex gap-6 max-w-5xl">
-        {/* Sidebar */}
-        <nav className="flex w-48 shrink-0 flex-col gap-1">
+      {/* En el celular el menú de secciones ocupaba media pantalla y el formulario quedaba
+          en la otra mitad, con los campos cortados: ahí va arriba como fila desplazable y
+          el contenido usa todo el ancho. Desde md vuelve a ser la columna lateral. */}
+      <div className="flex max-w-5xl flex-col gap-4 md:flex-row md:gap-6">
+        <nav
+          aria-label="Secciones de configuración"
+          className="-mx-4 flex gap-1 overflow-x-auto [scrollbar-width:none] border-b px-4 pb-2 md:mx-0 md:w-48 md:shrink-0 md:flex-col md:border-b-0 md:px-0 md:pb-0"
+        >
           {sections.map((section) => {
             const Icon = section.icon
             return (
               <button
                 key={section.id}
+                type="button"
+                aria-current={activeSection === section.id ? "page" : undefined}
                 onClick={() => setActiveSection(section.id)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors md:gap-3",
                   activeSection === section.id
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
