@@ -14,6 +14,12 @@ import { toast } from "sonner";
 import { apiUrl } from "@/lib/api";
 import { validatePassword } from "@/utils/passwordValidator";
 
+const FIELD_ERRORS = [
+  ["Username", "El nombre de usuario debe tener entre 3 y 100 caracteres."],
+  ["Email", "Revisá el email: no tiene un formato válido."],
+  ["Password", "La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula y un número."],
+] as const
+
 export function SignupForm({
   className,
   ...props
@@ -112,6 +118,12 @@ export function SignupForm({
           description = "La contraseña contiene patrones comunes débiles. Elegí una más única."
         } else if (msg.toLowerCase().includes("too weak")) {
           description = "La contraseña es muy débil. Combiná mayúsculas, minúsculas, números y símbolos."
+        } else if (msg.toLowerCase().includes("already in use")) {
+          description = "Ya existe una cuenta con ese email."
+        } else if (data.errors) {
+          // Validación automática del back: viene { errors: { Campo: [...] } }, sin message.
+          const invalid = FIELD_ERRORS.filter(([field]) => data.errors[field]).map(([, text]) => text)
+          if (invalid.length > 0) description = invalid.join(" ")
         }
         toast.error("Error al registrarse",{
           description,
@@ -120,6 +132,9 @@ export function SignupForm({
         return;
       }
     } catch {
+      toast.error("Error al registrarse", {
+        description: "No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.",
+      })
       setIsLoading(false);
       return;
     }
@@ -146,7 +161,7 @@ return (
       </div>
       <Field>
         <FieldLabel htmlFor="username">Nombre de usuario</FieldLabel>
-        <Input id="username" name="username" type="text" placeholder="juanperez" required />
+        <Input id="username" name="username" type="text" placeholder="juanperez" minLength={3} maxLength={100} required />
       </Field>
       <Field>
         <FieldLabel htmlFor="email">Email</FieldLabel>
