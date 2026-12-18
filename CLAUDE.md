@@ -215,7 +215,7 @@ El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas 
 ## Portal del chofer (`/portal`) y Choferes (`/choferes`)
 
 - `/portal` vive fuera de `(dashboard)`: sin sidebar ni filtros, pensado para el celular. Tres acciones (iniciar viaje, terminar viaje, subir comprobante) en un `Sheet` de abajo (no `Drawer`: vaul se ve trabado en iOS), "Mis viajes" (los que inició o terminó él, sin montos) y "Mis envíos" con el motivo si la oficina descartó algo. No muestra montos ni otros camiones.
-- Iniciar viaje: si la oficina dejó un viaje programado para el camión, se inicia ese; si no, se crea uno con origen y destino "A definir" que completa la oficina. Al iniciar solo se pide la foto, sin km ni comentario. La foto del tablero es obligatoria para iniciar y terminar; en un comprobante es opcional.
+- Iniciar viaje: si la oficina dejó un viaje programado para el camión para hoy (±1 día), se inicia ese; si no, se crea uno con origen y destino "A definir" que completa la oficina. Al iniciar solo se pide la foto, sin km ni comentario. La foto del tablero es obligatoria para iniciar y terminar; en un comprobante es opcional.
 - Los km que escribe el chofer son orientativos: los que cuentan los carga la oficina en `/choferes` mirando la foto ("Confirmar km"), y avisa si no cierran con la última lectura del camión.
 - Fotos: `PhotoInput` (`components/driver/photo.tsx`) abre la cámara trasera (`capture="environment"`) o la galería y comprime a 1600 px JPEG (`compressImage` en `lib/driver.ts`). Se suben como `FormData`: `fetchWithAuth` no pone `Content-Type` cuando el body es `FormData`.
 - Las fotos de la bandeja son `<img src>` directo a `/api/driver-submissions/{id}/photos/{photoId}` (la cookie viaja porque es el mismo sitio).
