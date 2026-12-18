@@ -19,6 +19,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useMaintenanceAlerts } from "@/hooks/use-maintenance-alerts"
 import { useDueDateReminders } from "@/context/due-date-reminders-context"
 import { MaintenanceAlertList } from "@/components/notifications/maintenance-alert-list"
+import { PushPrompt } from "@/components/notifications/push-settings"
 import { DueDateReminderList } from "@/components/notifications/due-date-reminder-list"
 
 type Section = "due-dates" | "maintenance"
@@ -63,6 +64,8 @@ export function NotificationsBell() {
   )
 
   const description = unreadCount > 0 ? `${unreadCount} sin leer` : "Vencimientos y mantenimientos"
+
+  const pushPrompt = <PushPrompt onNavigate={() => setOpen(false)} />
 
   const trips = pendingTrips.length > 0 && (
     <Link
@@ -147,6 +150,7 @@ export function NotificationsBell() {
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
           <div className="space-y-2 px-4 pb-4">
+            {pushPrompt}
             {trips}
             {tabs}
             {list}
@@ -164,6 +168,7 @@ export function NotificationsBell() {
           <p className="text-sm font-medium">Notificaciones</p>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
+        {pushPrompt}
         {trips}
         {tabs}
         {list}

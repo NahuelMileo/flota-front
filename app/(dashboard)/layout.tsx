@@ -1,6 +1,8 @@
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { MobileBottomNav } from "@/components/mobile-bottom-nav"
+import { DriverActivityToasts } from "@/components/driver/driver-activity-toasts"
+import { PushSync } from "@/components/notifications/push-settings"
 import AuthGuard from "@/components/auth-guard"
 import {
   SidebarInset,
@@ -28,6 +30,8 @@ export default function DashboardLayout({children} : {children:React.ReactNode})
         } as React.CSSProperties
       }
       >
+      <PushSync />
+      <DriverActivityToasts />
       <AppSidebar />
       <SidebarInset>
         <SiteHeader />

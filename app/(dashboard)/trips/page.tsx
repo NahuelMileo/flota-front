@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { fetchWithAuth } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { getColumns, Trip } from "./columns";
+import { useRealtimeEvent } from "@/context/realtime-context";
 import { useDateFilter } from "@/context/date-filter-context";
 import AddTripForm from "./AddTripForm";
 import EditTripForm from "./EditTripForm";
@@ -50,8 +51,9 @@ export default function TripsPage() {
 
   const { selectedDate } = useDateFilter();
 
-  const fetchTrips = useCallback(async () => {
-    setIsLoading(true);
+  // silent: refresco en vivo, sin esqueleto ni cartel de error encima de lo que ya se ve.
+  const fetchTrips = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const query = selectedDate
         ? `?month=${selectedDate.getMonth() + 1}&year=${selectedDate.getFullYear()}`
@@ -64,9 +66,9 @@ export default function TripsPage() {
       const data = await res.json();
       setTrips(data);
     } catch {
-      toast.error("Error al cargar viajes");
+      if (!silent) toast.error("Error al cargar viajes");
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [selectedDate]);
 
@@ -74,6 +76,7 @@ export default function TripsPage() {
   useEffect(() => {
     fetchTrips();
   }, [fetchTrips]);
+  useRealtimeEvent("DriverActivityChanged", () => fetchTrips(true));
 
   // ================= DERIVADOS =================
   // El backend ya filtra por mes/año (mantiene siempre visibles los viajes

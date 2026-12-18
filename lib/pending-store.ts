@@ -12,6 +12,7 @@ import { useRealtimeEvent } from "@/context/realtime-context"
 export function createPendingStore<T extends { id: string }>(path: string, prepare: (items: T[]) => T[] = (i) => i) {
   let items: T[] | null = null
   let inFlight: Promise<void> | null = null
+  let again = false
   const listeners = new Set<() => void>()
 
   function set(next: T[]) {
@@ -28,9 +29,15 @@ export function createPendingStore<T extends { id: string }>(path: string, prepa
     } finally {
       inFlight = null
     }
+    if (again) {
+      again = false
+      await refresh()
+    }
   }
 
   function refresh(): Promise<void> {
+    // Si llega un aviso con un pedido en curso, esa respuesta puede no traerlo: se pide de nuevo.
+    if (inFlight) again = true
     inFlight ??= load()
     return inFlight
   }
@@ -51,7 +58,7 @@ export function createPendingStore<T extends { id: string }>(path: string, prepa
     const value = useSyncExternalStore(subscribe, () => items, () => null)
     useRealtimeEvent("DriverActivityChanged", refresh)
     useEffect(() => {
-      refresh()
+      if (!inFlight) refresh()
       window.addEventListener("focus", refresh)
       return () => window.removeEventListener("focus", refresh)
     }, [])

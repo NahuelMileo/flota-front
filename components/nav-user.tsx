@@ -22,6 +22,7 @@ import {
 import { EllipsisVerticalIcon, LogOutIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { fetchWithAuth } from "@/lib/api"
+import { pausePush } from "@/lib/push"
 
 export function NavUser({
   user,
@@ -43,6 +44,8 @@ export function NavUser({
       .join("") || "?"
   const router = useRouter();
   async function handleLogout(){
+    // Antes del logout: después ya no hay sesión para dar de baja los avisos de este equipo.
+    await pausePush();
     try {
       await fetchWithAuth("/api/auth/logout", { method: "POST" });
     } catch {

@@ -20,7 +20,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, X } from "lucide-react"
+import { BellRing, Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, X } from "lucide-react"
+import { PushSettingsSection } from "@/components/notifications/push-settings"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
 import type { ExpenseCategory } from "@/types/expense-category"
 import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules"
@@ -624,11 +625,14 @@ function ChangePasswordSection() {
 }
 
 export default function ConfiguracionPage() {
-  const [activeSection, setActiveSection] = useState("equipo")
+  const [activeSection, setActiveSection] = useState(
+    () => new URLSearchParams(window.location.search).get("seccion") ?? "equipo"
+  )
 
   const sections = [
     { id: "equipo", label: "Equipo", icon: Users },
     { id: "categorias", label: "Categorías", icon: Tag },
+    { id: "avisos", label: "Avisos", icon: BellRing },
     { id: "seguridad", label: "Seguridad", icon: Lock },
     { id: "asistentes", label: "Asistentes IA", icon: Bot },
   ]
@@ -671,6 +675,7 @@ export default function ConfiguracionPage() {
         <div className="flex-1 space-y-4 min-w-0">
           {activeSection === "equipo" && <InviteCodeSection />}
           {activeSection === "categorias" && <CategoriesSection />}
+          {activeSection === "avisos" && <PushSettingsSection />}
           {activeSection === "seguridad" && <ChangePasswordSection />}
           {activeSection === "asistentes" && <AiConnectionsSection />}
         </div>

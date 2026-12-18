@@ -13,6 +13,7 @@ import { TruckPlate } from "@/components/truck-plate"
 import { StatusPill } from "@/components/driver/photo"
 import { ReviewSheet } from "@/components/driver/review-sheet"
 import { copyText } from "@/lib/clipboard"
+import { useRealtimeEvent } from "@/context/realtime-context"
 import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, submissionPhotoUrl } from "@/lib/driver"
 import type { Driver, DriverSubmission } from "@/types/driver"
@@ -53,12 +54,13 @@ function Inbox() {
   const [rows, setRows] = useState<DriverSubmission[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     try {
       const res = await fetchWithAuth(`/api/driver-submissions${status ? `?status=${status}` : ""}`)
       if (!res.ok) throw new Error(await errorMessage(res, "Error al cargar la bandeja"))
       setRows(await res.json())
     } catch (err) {
+      if (silent) return
       setRows([])
       toast.error(err instanceof Error ? err.message : "Error al cargar la bandeja")
     }
@@ -67,6 +69,7 @@ function Inbox() {
   useEffect(() => {
     load()
   }, [load])
+  useRealtimeEvent("DriverActivityChanged", () => load(true))
 
   const trucks = useMemo(() => {
     const seen = new Map<string, string>()

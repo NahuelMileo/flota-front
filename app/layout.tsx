@@ -17,6 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Kilometria",
   description: "Software de gestión de flotas",
+  appleWebApp: { capable: true, title: "Kilometría", statusBarStyle: "default" },
 };
 
 // viewport-fit=cover: sin esto iOS devuelve 0 en env(safe-area-inset-bottom) y la barra
