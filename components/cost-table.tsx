@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Trash2 } from "lucide-react"
+import { CalendarX2, Trash2 } from "lucide-react"
+import { EndCostDialog } from "@/components/end-cost-dialog"
 import { cn } from "@/lib/utils"
 import type { CostRow, SummaryMonth } from "@/types/costs"
 import type { UseTruckCostsReturn } from "@/hooks/use-truck-costs"
@@ -118,6 +119,7 @@ interface CostTableProps {
   onMarkPaid: UseTruckCostsReturn["markAsPaid"]
   onUpdateAmount: UseTruckCostsReturn["updateAmount"]
   onDeleteTemplate?: (templateId: string) => Promise<void>
+  onTemplateEnded?: () => void
   onDeleteEntry?: (entryId: string) => Promise<void>
   onDeleteInstallmentPlan?: (planId: string) => Promise<void>
 }
@@ -130,6 +132,7 @@ export function CostTable({
   onMarkPaid,
   onUpdateAmount,
   onDeleteTemplate,
+  onTemplateEnded,
   onDeleteEntry,
   onDeleteInstallmentPlan,
 }: CostTableProps) {
@@ -216,6 +219,23 @@ export function CostTable({
                       Empresa
                     </span>
                   )}
+                  {onTemplateEnded && row.fixedCostId && (
+                    <EndCostDialog
+                      costId={row.fixedCostId}
+                      name={row.name}
+                      companyWide={row.scope === "CompanyWide"}
+                      onEnded={onTemplateEnded}
+                      trigger={
+                        <button
+                          title="Terminar"
+                          aria-label={`Terminar ${row.name}`}
+                          className="shrink-0 p-0.5 rounded text-muted-foreground/40 hover:text-foreground hover:bg-muted transition-colors"
+                        >
+                          <CalendarX2 className="size-3" />
+                        </button>
+                      }
+                    />
+                  )}
                   {onDeleteTemplate && row.fixedCostId && (
                     <AlertDialog>
                       <AlertDialogTrigger
@@ -229,7 +249,7 @@ export function CostTable({
                         <AlertDialogHeader>
                           <AlertDialogTitle>¿Eliminar costo fijo?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            Se eliminará <strong>{row.name}</strong> y todas sus entradas desde el mes actual en adelante. Los meses anteriores se conservan.
+                            Se eliminará <strong>{row.name}</strong> con todos sus meses y egresos, también los pasados y pagados{row.scope === "CompanyWide" ? ", en todos los camiones" : ""}. Si solo dejó de pagarse, usá Terminar.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

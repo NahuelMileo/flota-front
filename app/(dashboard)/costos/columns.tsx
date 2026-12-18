@@ -3,9 +3,10 @@
 import { ColumnDef } from "@tanstack/react-table"
 import Link from "next/link"
 import { useState } from "react"
-import { AlertTriangle, CalendarPlus, Pencil, Power, Trash2, TruckIcon } from "lucide-react"
+import { AlertTriangle, CalendarPlus, CalendarX2, Pencil, Power, Trash2, TruckIcon } from "lucide-react"
 import { toast } from "sonner"
 import { fetchWithAuth } from "@/lib/api"
+import { EndCostDialog } from "@/components/end-cost-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -101,7 +102,7 @@ function ExtendTemplatePopover({
   )
 }
 
-function ToggleActiveButton({
+function EndOrReactivateButton({
   template,
   onSuccess,
 }: {
@@ -110,7 +111,7 @@ function ToggleActiveButton({
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  async function patchIsActive(isActive: boolean) {
+  async function reactivate() {
     setIsSubmitting(true)
     try {
       const res = await fetchWithAuth(
@@ -118,15 +119,15 @@ function ToggleActiveButton({
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isActive }),
+          body: JSON.stringify({ isActive: true }),
         }
       )
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al actualizar el costo fijo") }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al reactivar el costo fijo") }
       const updated = await res.json()
-      toast.success(isActive ? "Costo fijo reactivado" : "Costo fijo desactivado")
+      toast.success("Costo fijo reactivado")
       onSuccess(updated)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al actualizar el costo fijo")
+      toast.error(e instanceof Error ? e.message : "Error al reactivar el costo fijo")
     } finally {
       setIsSubmitting(false)
     }
@@ -136,8 +137,9 @@ function ToggleActiveButton({
     return (
       <button
         title="Reactivar"
+        aria-label="Reactivar costo fijo"
         disabled={isSubmitting}
-        onClick={() => patchIsActive(true)}
+        onClick={reactivate}
         className="p-1.5 rounded text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-colors"
       >
         <Power className="size-4" />
@@ -146,37 +148,21 @@ function ToggleActiveButton({
   }
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        render={
-          <button
-            title="Desactivar"
-            disabled={isSubmitting}
-            className="p-1.5 rounded text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-colors"
-          >
-            <Power className="size-4" />
-          </button>
-        }
-      />
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>¿Desactivar costo fijo?</AlertDialogTitle>
-          <AlertDialogDescription>
-            <strong>{template.name}</strong> dejará de generar costos desde el mes que viene
-            y las cuotas futuras sin pagar se eliminarán.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={() => patchIsActive(false)}
-          >
-            Desactivar
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <EndCostDialog
+      costId={template.id}
+      name={template.name}
+      companyWide={template.scope === "CompanyWide"}
+      onEnded={onSuccess}
+      trigger={
+        <button
+          title="Terminar"
+          aria-label="Terminar costo fijo"
+          className="p-1.5 rounded text-muted-foreground/50 hover:text-foreground hover:bg-muted transition-colors"
+        >
+          <CalendarX2 className="size-4" />
+        </button>
+      }
+    />
   )
 }
 
@@ -196,7 +182,11 @@ export function getColumns(
           <span className="font-medium">
             {/* Un costo inactivo se atenúa; tacharlo lo haría leer como anulado. */}
             <span className={t.isActive ? "" : "text-muted-foreground"}>{t.name}</span>
-            {!t.isActive && <span className="ml-2 text-xs text-muted-foreground">(inactivo)</span>}
+            {!t.isActive && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {(monthsUntilGenerated(t) ?? -1) >= 0 ? "(con fin)" : "(terminado)"}
+              </span>
+            )}
           </span>
         )
       },
@@ -287,8 +277,9 @@ export function getColumns(
         const t = row.original
         return (
           <div className="flex items-center justify-end gap-1">
-            <ExtendTemplatePopover template={t} onSuccess={onTemplateUpdated} />
-            <ToggleActiveButton template={t} onSuccess={onTemplateUpdated} />
+            {/* Un costo terminado no se expande: primero se reactiva. */}
+            {t.isActive && <ExtendTemplatePopover template={t} onSuccess={onTemplateUpdated} />}
+            <EndOrReactivateButton template={t} onSuccess={onTemplateUpdated} />
             <button
               aria-label="Editar costo fijo"
               onClick={() => onEdit(t)}
@@ -311,12 +302,11 @@ export function getColumns(
                 <AlertDialogHeader>
                   <AlertDialogTitle>¿Eliminar costo fijo?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Se eliminará <strong>{t.name}</strong> y todas sus entradas desde el mes actual
-                    en adelante.
+                    Se eliminará <strong>{t.name}</strong> con todos sus meses y egresos,
+                    también los pasados y pagados. Si solo dejó de pagarse, usá Terminar.
                     {t.scope === "CompanyWide" && (
                       <> Esto afecta a <strong>todos los camiones</strong> de la empresa.</>
                     )}
-                    {" "}Los meses anteriores se conservan.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

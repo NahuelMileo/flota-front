@@ -14,6 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Field, FieldGroup, FieldError } from "@/components/ui/field"
@@ -25,23 +26,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { MonthYearFields, type MonthYear } from "@/components/month-year-fields"
+import { MONTHS_OPTIONS, currentMonthYear, formatMonthYear, isValidYear, monthsBetween } from "@/lib/costs"
 import type { Truck } from "@/types/truck"
 import type { ExpenseCategory } from "@/types/expense-category"
-
-const MONTHS_OPTIONS = [
-  { label: "Enero", value: "1" },
-  { label: "Febrero", value: "2" },
-  { label: "Marzo", value: "3" },
-  { label: "Abril", value: "4" },
-  { label: "Mayo", value: "5" },
-  { label: "Junio", value: "6" },
-  { label: "Julio", value: "7" },
-  { label: "Agosto", value: "8" },
-  { label: "Septiembre", value: "9" },
-  { label: "Octubre", value: "10" },
-  { label: "Noviembre", value: "11" },
-  { label: "Diciembre", value: "12" },
-]
 
 const fixedSchema = z.object({
   name: z.string().min(1, "El nombre es requerido"),
@@ -87,12 +75,32 @@ function FixedCostForm({
 
   const expenseCategoryId = useWatch({ control, name: "expenseCategoryId" })
   const scope = useWatch({ control, name: "scope" })
-  const [selectedTruckId, setSelectedTruckId] = useState<string>("")
+  const startMonth = useWatch({ control, name: "startMonth" })
+  const startYear = useWatch({ control, name: "startYear" })
+  // null = sin fecha de fin.
+  const [end, setEnd] = useState<MonthYear | null>(null)
+  const [markPastAsPaid, setMarkPastAsPaid] = useState(true)
+
+  const start: MonthYear = { month: Number(startMonth), year: startYear }
+  const today = currentMonthYear()
+  const startsInPast = isValidYear(startYear) && monthsBetween(start, today) > 1
+  const lastPast: MonthYear =
+    today.month === 1 ? { month: 12, year: today.year - 1 } : { ...today, month: today.month - 1 }
+  const endError = end && (!isValidYear(end.year) || monthsBetween(start, end) < 1)
+    ? "Tiene que ser igual o posterior al inicio"
+    : null
+  const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null)
+  const [truckError, setTruckError] = useState(false)
 
   const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }))
 
   async function onSubmit(data: FixedFormValues) {
-    const resolvedTruckId = truckId ?? (data.scope === "PerTruck" ? selectedTruckId || null : null)
+    if (endError) return
+    const resolvedTruckId = data.scope === "PerTruck" ? (truckId ?? selectedTruckId) : (truckId ?? null)
+    if (data.scope === "PerTruck" && !resolvedTruckId) {
+      setTruckError(true)
+      return
+    }
     try {
       const res = await fetchWithAuth(
         `/api/costs/templates`,
@@ -103,6 +111,9 @@ function FixedCostForm({
             truckId: resolvedTruckId,
             expenseCategoryId: data.expenseCategoryId === "none" ? null : data.expenseCategoryId,
             startMonth: parseInt(data.startMonth),
+            endMonth: end?.month ?? null,
+            endYear: end?.year ?? null,
+            markPastAsPaid: startsInPast && markPastAsPaid,
           }),
           headers: { "Content-Type": "application/json" },
         }
@@ -110,7 +121,9 @@ function FixedCostForm({
       if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || "Error al crear costo fijo") }
       toast.success("Costo fijo creado")
       reset()
-      setSelectedTruckId("")
+      setSelectedTruckId(null)
+      setEnd(null)
+      setMarkPastAsPaid(true)
       onSuccess()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al crear costo fijo")
@@ -198,6 +211,29 @@ function FixedCostForm({
             <FieldError errors={[errors.startYear]} />
           </Field>
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={end === null}
+            onCheckedChange={(checked) => setEnd(checked === true ? null : today)}
+          />
+          Sin fecha de fin
+        </label>
+        {end && (
+          <Field>
+            <Label>Último mes</Label>
+            <MonthYearFields label="Último mes" value={end} onChange={setEnd} />
+            <FieldError errors={endError ? [{ message: endError }] : []} />
+          </Field>
+        )}
+        {startsInPast && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={markPastAsPaid}
+              onCheckedChange={(checked) => setMarkPastAsPaid(checked === true)}
+            />
+            Marcar como pagado hasta {formatMonthYear(lastPast)}
+          </label>
+        )}
         <Controller
           name="scope"
           control={control}
@@ -230,22 +266,21 @@ function FixedCostForm({
           <Field>
             <Label>Camión</Label>
             <Select
-              items={[
-                { label: "Sin asignar", value: "" },
-                ...trucks.map((t) => ({
-                  label: `${t.licensePlate}${t.model ? ` — ${t.model}` : ""}`,
-                  value: t.id,
-                })),
-              ]}
+              items={trucks.map((t) => ({
+                label: `${t.licensePlate}${t.model ? ` — ${t.model}` : ""}`,
+                value: t.id,
+              }))}
               value={selectedTruckId}
-              onValueChange={(v) => setSelectedTruckId(v ?? "")}
+              onValueChange={(v) => {
+                setSelectedTruckId(v)
+                setTruckError(false)
+              }}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Seleccionar camión (opcional)" />
+                <SelectValue placeholder="Seleccionar camión" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="">Sin asignar</SelectItem>
                   {trucks.map((t) => (
                     <SelectItem key={t.id} value={t.id}>
                       {t.licensePlate}{t.model ? ` — ${t.model}` : ""}
@@ -254,6 +289,7 @@ function FixedCostForm({
                 </SelectGroup>
               </SelectContent>
             </Select>
+            <FieldError errors={truckError ? [{ message: "Seleccioná un camión" }] : []} />
           </Field>
         )}
       </FieldGroup>

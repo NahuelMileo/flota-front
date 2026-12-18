@@ -110,6 +110,7 @@ export default function TruckCostsPage() {
         isLoading={isLoading}
         onMarkPaid={markAsPaid}
         onUpdateAmount={updateAmount}
+        onTemplateEnded={refetch}
         onDeleteTemplate={async (templateId) => {
           const res = await fetchWithAuth(
             `/api/costs/templates/${templateId}`,

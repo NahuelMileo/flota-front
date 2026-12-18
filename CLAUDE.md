@@ -279,6 +279,9 @@ Status API (string): `"Scheduled"`, `"InProgress"`, `"Completed"`, `"Cancelled"`
 
 - Lista de templates de costos fijos de la empresa (scope: `PerTruck` | `CompanyWide`)
 - CRUD de templates → GET/POST/PUT/DELETE `/api/costs/templates`
+- Al crear se puede elegir el último mes (`endMonth`/`endYear`) y marcar lo pasado como pagado (`markPastAsPaid`). Sin fin, el back genera hasta 12 meses desde hoy, sin huecos
+- **Terminar** (`components/end-cost-dialog.tsx`, POST `/templates/{id}/end`): elige el último mes, conserva lo anterior y borra lo posterior; el back lo rechaza si hay meses pagados después. **Eliminar** borra todo, también lo pagado: el texto tiene que decirlo. Las dos acciones están en `/costos` y en `/camiones/[id]/costos`
+- Mes y año se eligen con `components/month-year-fields.tsx`, no con `<input type="month">`
 - Resumen con `ProportionSummary` en moneda de visualización — sin cards
 - Link a "Vista mensual" del mes actual
 
