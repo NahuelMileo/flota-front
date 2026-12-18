@@ -55,6 +55,7 @@ export function NavUser({
     localStorage.removeItem("email");
     localStorage.removeItem("tenantName");
     localStorage.removeItem("displayCurrency");
+    localStorage.removeItem("role");
     router.push("/login");
   }
   return (

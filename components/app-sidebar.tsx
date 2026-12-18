@@ -20,6 +20,7 @@ import {
   Wrench,
   Users,
   CalendarClock,
+  IdCardIcon,
 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -56,6 +57,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           { title: "Camiones", url: "/camiones", icon: <TruckIcon /> },
           { title: "Mantenimientos", url: "/mantenimientos", icon: <Wrench /> },
           { title: "Vencimientos", url: "/vencimientos", icon: <CalendarClock /> },
+          { title: "Choferes", url: "/choferes", icon: <IdCardIcon /> },
         ],
       },
       {

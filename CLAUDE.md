@@ -14,6 +14,8 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - Signup con username, email, password (mín 8 chars, confirmación)
 - Refresh automático en respuesta 401 (`fetchWithAuth`) vía `POST /api/auth/refresh`, con `credentials: "include"` — el refresh token no se maneja en el cliente, viaja en cookie
 - Multitenant: al login, si no hay `tenantId` redirige a `/onboarding`
+- Rol: `role` (`Member` | `Driver`) en localStorage, del login y de unirse a una empresa. El chofer va a `/portal` y `AuthGuard` lo saca del panel (el back igual le responde 403 a todo lo que no sea `/api/driver/**`)
+- Crear o unirse a una empresa no devuelve el token en el body: el back pisa las cookies con el JWT nuevo (antes la sesión quedaba en 403 durante una hora)
 - Onboarding: crear empresa (POST `/api/tenants`) o unirse con invite code (POST `/api/companies/join`)
 - AuthGuard protege rutas del dashboard; GuestGuard protege rutas públicas
 - Datos en localStorage: solo `tenantId` y `displayCurrency` — `accessToken`, `refreshToken`, `username`, `email`, `userId`, `tenantName` ya **no** se persisten en el cliente (migración a cookies httpOnly)
@@ -207,6 +209,17 @@ El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas 
 - **Inputs de fecha en iOS:** `globals.css` les saca el ancho mínimo nativo de Safari, que los hacía salirse del panel.
 - Botones de alta: siempre "Agregar …", nunca "Añadir".
 - Pendiente: la matriz de `cost-table.tsx` sigue con scroll horizontal y primera columna fija (se rehace con el rework de costos fijos).
+
+## Portal del chofer (`/portal`) y Choferes (`/choferes`)
+
+- `/portal` vive fuera de `(dashboard)`: sin sidebar ni filtros, pensado para el celular. Tres acciones (iniciar viaje, terminar viaje, subir comprobante) en un `Drawer`, y la lista "Mis envíos" con el motivo si la oficina descartó algo. No muestra montos ni otros camiones.
+- Iniciar viaje: si la oficina dejó un viaje programado para el camión, se inicia ese; si no, pide origen y destino. La foto del tablero es obligatoria para iniciar y terminar; en un comprobante es opcional.
+- Los km que escribe el chofer son orientativos: los que cuentan los carga la oficina en `/choferes` mirando la foto ("Confirmar km"), y avisa si no cierran con la última lectura del camión.
+- Fotos: `PhotoInput` (`components/driver/photo.tsx`) abre la cámara trasera (`capture="environment"`) o la galería y comprime a 1600 px JPEG (`compressImage` en `lib/driver.ts`). Se suben como `FormData`: `fetchWithAuth` no pone `Content-Type` cuando el body es `FormData`.
+- Las fotos de la bandeja son `<img src>` directo a `/api/driver-submissions/{id}/photos/{photoId}` (la cookie viaja porque es el mismo sitio).
+- `/choferes` tiene dos pestañas. Bandeja: pendientes, confirmados y descartados, con `ReviewSheet`. Choferes: invitar con un código de 24 h que ya trae el camión, y cambiar el camión de cada chofer. Solo el dueño gestiona choferes (si no, se ve un aviso).
+- Un comprobante todavía no crea el egreso solo: se carga en Egresos y se marca como revisado. Pendiente: armar el egreso desde la bandeja.
+- El prototipo (`/chofer`, `/bandeja`, `lib/driver-prototype-store.ts`) sigue en su lugar y no se usa desde acá. Se reusaron la foto, el drawer y la revisión.
 
 ## Movimiento
 

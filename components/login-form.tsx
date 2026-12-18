@@ -121,11 +121,16 @@ export function LoginForm({
         localStorage.setItem("displayCurrency", data.displayCurrency);
       }
 
+      // El chofer no usa el panel: entra directo al portal del chofer.
+      localStorage.setItem("role", data.role ?? "Member");
+
       // Si el login vino desde la autorización de un asistente de IA, se vuelve ahí.
       const returnTo = returnToFromLocation();
 
       setTimeout(() => {
-        if (data.tenantId && returnTo) {
+        if (data.tenantId && data.role === "Driver") {
+          window.location.href = "/portal";
+        } else if (data.tenantId && returnTo) {
           window.location.href = returnTo;
         } else if (data.tenantId) {
           window.location.href = "/dashboard";
