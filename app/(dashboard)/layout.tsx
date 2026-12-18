@@ -1,5 +1,8 @@
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
+import { MobileBottomNav } from "@/components/mobile-bottom-nav"
+import { DriverActivityToasts } from "@/components/driver/driver-activity-toasts"
+import { PushSync } from "@/components/notifications/push-settings"
 import AuthGuard from "@/components/auth-guard"
 import {
   SidebarInset,
@@ -27,12 +30,17 @@ export default function DashboardLayout({children} : {children:React.ReactNode})
         } as React.CSSProperties
       }
       >
+      <PushSync />
+      <DriverActivityToasts />
       <AppSidebar />
       <SidebarInset>
         <SiteHeader />
-        <div className="@container/main flex-1 overflow-y-auto">
+        {/* En el celular la barra de navegación fija tapa los últimos 4rem: el padding
+            deja que la última fila se pueda leer y tocar. */}
+        <div className="@container/main flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           {children}
         </div>
+        <MobileBottomNav />
       </SidebarInset>
     </SidebarProvider>
       </DueDateRemindersProvider>

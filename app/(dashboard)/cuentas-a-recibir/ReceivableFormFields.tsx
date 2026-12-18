@@ -43,6 +43,9 @@ export const receivableSchema = z
     advanceAmount: money("El adelanto es requerido"),
     balanceAmount: money("El saldo es requerido"),
     tollAmount: money("El peaje es requerido"),
+    // Cuándo se espera cobrar cada parte. Opcionales: se escriben a mano.
+    advanceDueOn: z.string().optional(),
+    balanceDueOn: z.string().optional(),
     notes: z.string().max(500, "Máximo 500 caracteres").optional(),
   })
   // Adelanto, saldo y peaje son las partes del flete: si no suman, la fila miente sobre
@@ -57,6 +60,16 @@ export const receivableSchema = z
   );
 
 export type ReceivableFormValues = z.infer<typeof receivableSchema>;
+
+/** Lo que espera la API: los opcionales vacíos van como null. */
+export function toReceivableBody(data: ReceivableFormValues) {
+  return {
+    ...data,
+    advanceDueOn: data.advanceDueOn || null,
+    balanceDueOn: data.balanceDueOn || null,
+    notes: data.notes?.trim() || null,
+  };
+}
 
 export const parseMoney = (v: unknown) =>
   v === "" || v === null || v === undefined
@@ -107,10 +120,11 @@ type FieldsProps = {
   setValue: UseFormSetValue<ReceivableFormValues>;
   errors: FieldErrors<ReceivableFormValues>;
   clients: Client[];
-  trucks: Truck[];
+  /** Sin camiones no se pregunta el camión: ya viene dado (al completar un viaje). */
+  trucks?: Truck[];
   tollAmount: number | undefined;
-  activeTrip: ActiveTrip | null;
-  onTruckChange: (truckId: string | null) => void;
+  activeTrip?: ActiveTrip | null;
+  onTruckChange?: (truckId: string | null) => void;
 };
 
 export function ReceivableFormFields({
@@ -125,7 +139,7 @@ export function ReceivableFormFields({
   onTruckChange,
 }: FieldsProps) {
   const clientItems = clients.map((c) => ({ label: c.name, value: c.id }));
-  const truckItems = trucks.map((t) => ({
+  const truckItems = (trucks ?? []).map((t) => ({
     label: `${t.licensePlate}${t.model ? ` - ${t.model}` : ""}`,
     value: t.id,
   }));
@@ -174,7 +188,7 @@ export function ReceivableFormFields({
         <FieldError errors={[errors.clientId]} />
       </Field>
 
-      <Field>
+      {trucks && <Field>
         <Label>Camión</Label>
         <Controller
           name="truckId"
@@ -185,7 +199,7 @@ export function ReceivableFormFields({
               value={field.value || ""}
               onValueChange={(value) => {
                 field.onChange(value);
-                onTruckChange(value);
+                onTruckChange?.(value);
               }}
             >
               <SelectTrigger className="w-full">
@@ -204,7 +218,7 @@ export function ReceivableFormFields({
           )}
         />
         <FieldError errors={[errors.truckId]} />
-      </Field>
+      </Field>}
 
       {activeTrip && (
         <Field>
@@ -272,31 +286,43 @@ export function ReceivableFormFields({
         <FieldError errors={[errors.freightValue]} />
       </Field>
 
-      <Field>
-        <Label>Adelanto (70%)</Label>
-        <Input
-          {...register("advanceAmount", {
-            setValueAs: parseMoney,
-            onChange: (e) => setFreightFromParts({ advance: parseMoney(e.target.value) ?? 0 }),
-          })}
-          type="number"
-          step="0.01"
-        />
-        <FieldError errors={[errors.advanceAmount]} />
-      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field>
+          <Label>Adelanto (70%)</Label>
+          <Input
+            {...register("advanceAmount", {
+              setValueAs: parseMoney,
+              onChange: (e) => setFreightFromParts({ advance: parseMoney(e.target.value) ?? 0 }),
+            })}
+            type="number"
+            step="0.01"
+          />
+          <FieldError errors={[errors.advanceAmount]} />
+        </Field>
+        <Field>
+          <Label>Se cobra el (opcional)</Label>
+          <Input {...register("advanceDueOn")} type="date" />
+        </Field>
+      </div>
 
-      <Field>
-        <Label>Saldo (30%)</Label>
-        <Input
-          {...register("balanceAmount", {
-            setValueAs: parseMoney,
-            onChange: (e) => setFreightFromParts({ balance: parseMoney(e.target.value) ?? 0 }),
-          })}
-          type="number"
-          step="0.01"
-        />
-        <FieldError errors={[errors.balanceAmount]} />
-      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field>
+          <Label>Saldo (30%)</Label>
+          <Input
+            {...register("balanceAmount", {
+              setValueAs: parseMoney,
+              onChange: (e) => setFreightFromParts({ balance: parseMoney(e.target.value) ?? 0 }),
+            })}
+            type="number"
+            step="0.01"
+          />
+          <FieldError errors={[errors.balanceAmount]} />
+        </Field>
+        <Field>
+          <Label>Se cobra el (opcional)</Label>
+          <Input {...register("balanceDueOn")} type="date" />
+        </Field>
+      </div>
 
       <Field>
         <Label>Peaje</Label>

@@ -14,6 +14,8 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - Signup con username, email, password (mín 8 chars, confirmación)
 - Refresh automático en respuesta 401 (`fetchWithAuth`) vía `POST /api/auth/refresh`, con `credentials: "include"` — el refresh token no se maneja en el cliente, viaja en cookie
 - Multitenant: al login, si no hay `tenantId` redirige a `/onboarding`
+- Rol: `role` (`Member` | `Driver`) en localStorage, del login y de unirse a una empresa. El chofer va a `/portal` y `AuthGuard` lo saca del panel (el back igual le responde 403 a todo lo que no sea `/api/driver/**`)
+- Crear o unirse a una empresa no devuelve el token en el body: el back pisa las cookies con el JWT nuevo (antes la sesión quedaba en 403 durante una hora)
 - Onboarding: crear empresa (POST `/api/tenants`) o unirse con invite code (POST `/api/companies/join`)
 - AuthGuard protege rutas del dashboard; GuestGuard protege rutas públicas
 - Datos en localStorage: solo `tenantId` y `displayCurrency` — `accessToken`, `refreshToken`, `username`, `email`, `userId`, `tenantName` ya **no** se persisten en el cliente (migración a cookies httpOnly)
@@ -35,7 +37,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Landing (`/`, `/uy`, `/br`)
 
-- `/` es un selector de país (banderas en SVG, no emoji: en Windows no se ven) que lleva a `/uy` o `/br`. No requiere autenticación
+- `/` es un selector de país (banderas en SVG, no emoji: en Windows no se ven) que lleva a `/uy` o `/br`. No requiere autenticación: con la sesión iniciada manda directo a `/dashboard`. `/`, `/uy` y `/br` tienen siempre a la vista el enlace a `/login`
 - `/uy` y `/br` son la misma landing (`components/marketing/landing.tsx`) con `locale="es"` o `"pt"`. Todo lo que cambia por país (textos, moneda, matrículas, clientes, vencimientos, montos de la demo) está en `components/marketing/content.ts`: no hardcodear textos en los componentes
 - Los montos de Uruguay son los de Brasil pasados a pesos (≈ 7,3 por real). El total "a cobrar" de la demo se calcula de `fletes`
 - El movimiento vive en `use-landing-motion.ts` (atributos `data-*` + Web Animations + Lenis) y los estilos en `landing.css`, todo bajo `[data-kmbr]` para no tocar el panel
@@ -80,6 +82,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Viajes (`/trips`)
 
+- **Viajes por completar** (`components/driver/trips-to-complete.tsx`), arriba de todo y de todos los meses: los que inició un chofer y a los que les faltan los km, la ruta o el cobro. Se completan en una sola pantalla (foto a la izquierda; km, ruta y cuenta a recibir a la derecha) → POST `/api/trips/{id}/complete`. Todo es opcional: se guarda lo que se sabe y el viaje sigue en la lista. El cobro se puede dejar para "Después" o marcar "No lleva" (vuelve vacío). Cada tramo es un viaje: SP → MVD es uno y MVD → SP otro.
 - Filtros: por camión, por estado, y checkbox "Solo viajes abiertos" (InProgress) — activo por defecto muestra todos
 - Viajes con estado InProgress o Scheduled siempre se muestran independientemente del filtro de mes
 - Cantidad de viajes y km recorridos como línea de contexto sobre la tabla — sin cards
@@ -120,14 +123,16 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 ## Egresos (`/egresos`)
 
 - **Categorías dinámicas:** los egresos usan `ExpenseCategory` (`{ id, name, isDefault }`) de GET `/api/expense-categories` — ya no existe el enum numérico de 17 tipos ni `lib/expense-types.ts`
-- Las categorías se administran (CRUD) desde `/configuracion`
+- Las categorías se administran desde `/configuracion`: alta, renombre en la fila, buscador (más de 10) y la cantidad de egresos de cada una. Borrar solo se habilita si `inUse` es false. El back rechaza nombres repetidos (sin acentos ni mayúsculas) con 400
+- En los selectores, las 5 más usadas (`expenseCount`) van primero, en el grupo "Más usadas"
 - Filtros: por camión, por categoría (`expenseCategoryId`)
 - Filtro por camión también coincide por `truckLicensePlate` cuando `truckId` es null
 - Total con `TotalLine` (si hay camión seleccionado, suma el costo fijo mensual del summary) — sin card
 - Gráfico: egresos por categoría (barras, ordenado desc)
 - Tabla: Nombre, Tipo (`categoryName` en texto plano), Valor (en moneda de visualización), Camión (matrícula con el color del camión), Fecha, Km, Litros, Acciones
 - Alta: nombre (opcional), valor, fecha, camión (opcional), categoría, moneda (BRL/USD/UYU), km y litros si la categoría es combustible; km opcionales si es mantenimiento o borracharia (comparado sin acentos, `lib/expense-category-rules.ts`) → POST `/api/expenses`
-- **Detección de combustible por nombre de categoría:** `FUEL_CATEGORY_NAMES` = `Gasoil`, `Arla32`/`Arla 32`, `Aceite` (en AddExpenseForm y EditExpenseForm)
+- **Detección de combustible por nombre de categoría:** `isFuelCategory()` de `lib/expense-category-rules.ts` = `Diesel` (antes `Gasoil`), `Arla 32`, `Aceite`, sin distinguir acentos, espacios ni mayúsculas
+- **Selector de categoría:** siempre `components/expense-category-select.tsx` (con buscador), en egresos, ingresos, costos fijos y conceptos
 - Edición: mismos campos → PUT `/api/expenses/{id}`
 - Eliminación: AlertDialog → DELETE `/api/expenses/{id}`
 - Exportar CSV: `egresos.csv` (nombre, tipo, valor, camión, fecha, km, litros)
@@ -145,6 +150,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - **Cada celda de monto es clickeable:** roja → POST `/api/receivables/{id}/collect`; verde → confirmación → DELETE `/api/receivables/{id}/collect/{kind}`. Ambos endpoints devuelven la cuenta actualizada, así que se reemplaza la fila sin refetchear
 - El pintado se aplica con la prop `getCellStyle` de `DataTable` (opcional, la usa solo esta pantalla), alimentada por `getReceivableCellStyle()` de `columns.tsx`
 - **El estado de cobro es derivado:** no hay flag; un ítem está cobrado si existe un `Income` de esa cuenta con ese `receivableKind`. Cobrar crea el ingreso, deshacer lo borra
+- **Fecha de cobro prevista** (`dueOn` de cada ítem), opcional y escrita a mano, para adelanto y saldo: la celda pendiente muestra "Para el …" o "Atrasado, era el …"
 - Alta/Edición: cliente y camión (requeridos), fecha, moneda, valor del flete, adelanto, saldo, peaje. Funciona en los dos sentidos, siempre en los `onChange` (nunca en efectos, para no pisar una cuenta existente al abrirla):
   - Tipear el flete precarga el 70/30 de lo que queda sin el peaje, editable
   - Tipear adelanto, saldo o peaje recalcula el flete como la suma de los tres: se puede dejar el flete vacío y cargar las partes
@@ -188,6 +194,41 @@ Cifras siempre con `tabular-nums`, si no las columnas de números bailan al camb
 
 ---
 
+## Celular (debajo de 768px, `useIsMobile`)
+
+El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas que ya están aplicadas:
+
+- **Navegación (`mobile-bottom-nav.tsx`):** barra fija abajo con Inicio, Viajes, Egresos, Camiones y "Más" (abre el sidebar con el resto). El contenedor del layout reserva su alto (`pb-[calc(4rem+env(safe-area-inset-bottom))]`) y `app/layout.tsx` exporta `viewportFit: "cover"` para que el safe area de iOS funcione. Lo activo va en `text-foreground`, no en color.
+- **Header (`site-header.tsx`):** primera fila título (cortado con `truncate`) + tema + campanita, sin el botón de menú (lo reemplaza "Más"); moneda y mes bajan a una segunda fila. Desde `md` es una sola fila con el botón de menú.
+- **Color:** los botones principales quedan neutros (`primary`). El verde ya significa utilidad/ingresos/al día (`success`); un botón verde de "Agregar egreso" mezclaría la señal.
+- **Margen de página:** `p-4 md:p-6` en el contenedor raíz de cada pantalla.
+- **`DataTable` como lista:** debajo de 768px cada fila es un ítem: dato principal arriba, cifra a la derecha, acciones al final y el resto como "Encabezado valor" en un renglón chico (los vacíos se omiten). El rol se deduce (primera columna = principal, id `value` = cifra, id `actions` = acciones) o se fija con `meta: { mobile: "primary" | "amount" | "hidden" }` (tipado en `types/tanstack-table.d.ts`). En celular no hay orden por columna: vale el `initialSorting`.
+- **Sheets:** ancho completo en el celular (`w-full`, `sm:w-3/4`); el sidebar móvil fija su propio ancho.
+- **Formulario de egreso:** fecha y camión en una fila; por gasto, valor + moneda (solo el código) en una fila, después categoría y al final el nombre.
+- **Egresos:** "Agregar egreso" es un botón fijo abajo (respeta `safe-area-inset-bottom`); va encima de la barra de navegación y la página suma `pb-20`. "Egresos por categoría" es un ranking con barras horizontales (8 visibles + "Ver N más"), no un gráfico de columnas.
+- **Configuración:** las secciones son una fila desplazable arriba, no la columna lateral.
+- **Detalles (viaje, camión, costos del camión):** flecha de volver alineada arriba, título `text-xl` en el celular, el modelo del camión baja a su propio renglón.
+- **Inputs de fecha en iOS:** `globals.css` les saca el ancho mínimo nativo de Safari, que los hacía salirse del panel.
+- Botones de alta: siempre "Agregar …", nunca "Añadir".
+- Pendiente: la matriz de `cost-table.tsx` sigue con scroll horizontal y primera columna fija (se rehace con el rework de costos fijos).
+
+## Portal del chofer (`/portal`) y Choferes (`/choferes`)
+
+- `/portal` vive fuera de `(dashboard)`: sin sidebar ni filtros, pensado para el celular. Tres acciones (iniciar viaje, terminar viaje, subir comprobante) en un `Sheet` de abajo (no `Drawer`: vaul se ve trabado en iOS), "Mis viajes" (los que inició o terminó él, sin montos) y "Mis envíos" con el motivo si la oficina descartó algo. No muestra montos ni otros camiones.
+- **Manejar es aparte del acceso:** un administrador o alguien de oficina con camión asignado ve "Mi portal de chofer" en el menú (`useMyAccess`, GET `/api/users/me/access`) y en el portal tiene "Ir al panel" en vez de "Salir". `role` en localStorage solo distingue a quien es *solo* chofer (`Driver`).
+- **Roles (Configuración → Equipo, `components/team-section.tsx`):** lista de participantes, con acceso (Administrador, Oficina, Solo chofer) y camión que maneja. API: GET `/api/team`, PUT `/api/team/{id}` `{ access, truckId }`, solo administradores. Nadie cambia su propio acceso; cambiar el de otro le cierra la sesión.
+- Iniciar viaje: si la oficina dejó un viaje programado para el camión para hoy (±1 día), se inicia ese; si no, se crea uno con origen y destino "A definir" que completa la oficina. Al iniciar solo se pide la foto, sin km ni comentario. La foto del tablero es obligatoria para iniciar y terminar; en un comprobante es opcional.
+- Los km que escribe el chofer son orientativos: los que cuentan los carga la oficina en `/choferes` mirando la foto ("Confirmar km"), y avisa si no cierran con la última lectura del camión.
+- Fotos: `PhotoInput` (`components/driver/photo.tsx`) abre la cámara trasera (`capture="environment"`) o la galería y comprime a 1600 px JPEG (`compressImage` en `lib/driver.ts`). Se suben como `FormData`: `fetchWithAuth` no pone `Content-Type` cuando el body es `FormData`.
+- Las fotos de la bandeja son `<img src>` directo a `/api/driver-submissions/{id}/photos/{photoId}` (la cookie viaja porque es el mismo sitio).
+- `/choferes` tiene dos pestañas. Bandeja: inicios y fines de viaje pendientes, y todo lo confirmado o descartado, con `ReviewSheet`. Choferes: invitar con un código de 24 h que ya trae el camión, y cambiar el camión de cada chofer. Solo un administrador gestiona choferes (si no, se ve un aviso).
+- Los comprobantes se cargan en **`/egresos`**, en cadena: aviso "N comprobantes por cargar" (de todos los meses, sin el filtro de mes) → `PendingReceipts` (`components/driver/receipt-queue.tsx`). A la izquierda la pila de fotos (`receipt-stack.tsx`: 3 visibles, la de arriba es la actual), a la derecha `AddExpenseForm` con la prop `receipt`, que guarda uno o varios egresos en un solo pedido. "Dejar para después" la manda al final. Los peajes no se imputan al viaje (`isTollCategory`).
+- Lo pendiente de los choferes sale de un solo estado por tipo (`lib/pending-store.ts`; `pending-receipts.ts` y `pending-trips.ts`): aviso, sidebar, barra del celular y campanita. Se refetchea en vivo con el evento `DriverActivityChanged` y al volver a la pestaña.
+- **Avisos push con la app cerrada** (`lib/push.ts`, `public/sw.js`, `components/notifications/push-settings.tsx`): se activan por equipo desde la campanita o Configuración → Avisos (`?seccion=avisos`). En iPhone solo funcionan con la app agregada a la pantalla de inicio (`app/manifest.ts`). Necesitan https. `pushUserId` en localStorage sobrevive al logout: al volver a entrar el mismo usuario se reactivan; si entra otro, se cortan. El service worker no cachea nada a propósito. API: GET `/api/push/public-key` (null = servidor sin claves), POST `/api/push/subscribe` y `/unsubscribe`
+- La campanita suma los viajes que nadie revisó (sin km); no se marcan como leídos, se van al completarlos.
+- Descartar no borra la foto (el chofer suele tirar el papel): se recupera desde `/choferes` → Descartados → "Volver a pendientes". Cada egreso con `driverSubmissionId` tiene un botón para ver su comprobante.
+- El prototipo (`/chofer`, `/bandeja`, `lib/driver-prototype-store.ts`) sigue en su lugar y no se usa desde acá. Se reusaron la foto y la revisión.
+
 ## Movimiento
 
 La landing tiene que impresionar; el dashboard lo abre alguien a las 6am para saber cuánto tiene que cobrar. Acá el movimiento sólo avisa que algo cambió y acusa el click — nada de scroll reveals ni lenis dentro del dashboard (eso vive sólo en `components/home/*`).
@@ -222,7 +263,7 @@ La landing tiene que impresionar; el dashboard lo abre alguien a las 6am para sa
 | Eficiencia km/L | Σ(km) / Σ(litros) |
 | Margen | utilidad / ingresos × 100 |
 
-**Categorías combustible** (para filtros km/L y costo/km): se detectan por nombre de categoría — `Gasoil`, `Arla32`/`Arla 32`, `Aceite`
+**Categorías combustible** (para filtros km/L y costo/km): se detectan por nombre de categoría con `isFuelCategory()` — `Diesel`/`Gasoil`, `Arla 32`, `Aceite`
 
 ---
 
@@ -364,5 +405,7 @@ Status API (string): `"Scheduled"`, `"InProgress"`, `"Completed"`, `"Cancelled"`
 - **Enum normalización en formularios de edición:** la API devuelve strings (`"Freight"`, `"InProgress"`) — siempre normalizar antes de usar como defaultValue en selects numéricos (`normalizeIncomeType`, mapeo de status en EditTripForm)
 - **Tipos compartidos:** `types/truck.ts`, `types/costs.ts`, `types/expense-category.ts` — no duplicar tipos localmente
 - **Tiempo real:** `RealtimeProvider` (`context/realtime-context.tsx`) abre **una** conexión SignalR para todo el dashboard; cada pantalla se suscribe con `useRealtimeEvent("MaintenanceAlertsChanged" | "DueDatesChanged", refetch)`. Los eventos no traen datos: siempre se refetchea el GET
+  - La conexión reintenta siempre (también si la sesión estaba vencida al abrir) y, al reconectar o volver de segundo plano, dispara todos los eventos para recuperar lo perdido. Los refetch en vivo son silenciosos: sin esqueleto ni error
+  - `DriverActivityChanged` refresca Viajes, la bandeja de Choferes y los pendientes, y muestra un cartel (`components/driver/driver-activity-toasts.tsx`)
 - **Notificaciones:** `sonner` (toast) — `position` y `richColors` se configuran globalmente en el `<Toaster />` de `app/layout.tsx`; no pasarlos por llamada
 - **Monitoreo:** Sentry (`sentry.client.config.ts`, `sentry.server.config.ts`)

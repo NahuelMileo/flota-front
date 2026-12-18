@@ -4,9 +4,8 @@ import { useMemo } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { formatCurrency2, formatCurrency } from "@/lib/format";
 import { getDisplayValue } from "@/lib/currency";
+import { isFuelCategory } from "@/lib/expense-category-rules";
 import { useCurrency } from "@/context/currency-context";
-
-const FUEL_CATEGORY_NAMES = new Set(["Gasoil", "Arla 32", "Arla32", "Aceite"])
 
 type Expense = {
   id: string;
@@ -36,7 +35,7 @@ export function FuelEfficiency({ expenses, truckId, tripKm }: FuelEfficiencyProp
   const fuelExpenses = useMemo(() => {
     return expenses
       .filter((e) => {
-        const isFuel = FUEL_CATEGORY_NAMES.has(e.categoryName ?? "");
+        const isFuel = isFuelCategory(e.categoryName);
         const hasKmAndLiters = (e.kilometers ?? 0) > 0 && (e.liters ?? 0) > 0;
         const matchesTruck = !truckId || e.truckId === truckId;
         return isFuel && hasKmAndLiters && matchesTruck;

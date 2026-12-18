@@ -34,7 +34,7 @@ export type Content = {
   lang: string
   currency: string
   whatsappText: string
-  nav: { links: [string, string][]; home: string; openMenu: string; closeMenu: string; demo: string; whatsapp: string; footer: string }
+  nav: { links: [string, string][]; home: string; openMenu: string; closeMenu: string; login: string; demo: string; whatsapp: string; footer: string }
   hero: {
     lines: [string, string]
     sub: string
@@ -161,6 +161,7 @@ const PT: Content = {
     home: "Kilometría, início",
     openMenu: "Abrir menu",
     closeMenu: "Fechar menu",
+    login: "Entrar",
     demo: "Quero ver uma demonstração",
     whatsapp: "Fale pelo WhatsApp",
     footer: "Rodapé",
@@ -408,6 +409,7 @@ const ES: Content = {
     home: "Kilometría, inicio",
     openMenu: "Abrir menú",
     closeMenu: "Cerrar menú",
+    login: "Ingresar",
     demo: "Quiero ver una demostración",
     whatsapp: "Hablanos por WhatsApp",
     footer: "Pie de página",

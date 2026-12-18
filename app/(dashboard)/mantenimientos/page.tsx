@@ -144,7 +144,7 @@ export default function MaintenancePage() {
 
   // ================= UI =================
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect

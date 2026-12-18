@@ -18,6 +18,12 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // El back igual le responde 403 a todo el panel; esto le ahorra ver pantallas rotas.
+    if (localStorage.getItem("role") === "Driver") {
+      window.location.href = "/portal";
+      return;
+    }
+
     setAuthorized(true);
   }, []);
 

@@ -11,6 +11,8 @@ export type ReceivableItem = {
   status: ReceivableItemStatus
   incomeId: string | null
   collectedAt: string | null
+  /** Cuándo se espera cobrar (yyyy-MM-dd). Solo adelanto y saldo. */
+  dueOn: string | null
 }
 
 export type Receivable = {

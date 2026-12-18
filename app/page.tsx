@@ -42,9 +42,20 @@ const COUNTRIES = [
   { href: "/br", label: "Brasil", hint: "Em português", Flag: BrazilFlag },
 ]
 
+// Quien ya usa la app entra derecho al panel (que a su vez manda al login si la sesión venció, o
+// al portal si es chofer). Script y no useEffect para que no se llegue a ver el selector.
+const SKIP_IF_LOGGED_IN = `try{if(localStorage.getItem("isAuthenticated"))location.replace("/dashboard")}catch(e){}`
+
 export default function CountryPicker() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-10 bg-[#FAFAF8] px-4 py-16 text-[#0B0C0E]">
+    <main className="relative flex min-h-svh flex-col items-center justify-center gap-10 bg-[#FAFAF8] px-4 py-16 text-[#0B0C0E]">
+      <script dangerouslySetInnerHTML={{ __html: SKIP_IF_LOGGED_IN }} />
+      <Link
+        href="/login"
+        className="absolute top-4 right-4 flex h-11 items-center rounded-lg border border-black/10 bg-white px-4 font-medium transition-colors hover:border-[#13865A] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#13865A]"
+      >
+        Ingresar / Entrar
+      </Link>
       <div className="text-center">
         <p className="text-xl font-semibold tracking-tight">Kilometría</p>
         <h1 className="mt-6 text-3xl font-medium tracking-tight sm:text-4xl">¿Desde dónde trabajás?</h1>

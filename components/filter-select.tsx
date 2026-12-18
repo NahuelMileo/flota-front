@@ -1,6 +1,7 @@
 "use client"
 
-import type { LucideIcon } from "lucide-react"
+import { ChevronDown, type LucideIcon } from "lucide-react"
+import { Combobox } from "@/components/ui/combobox"
 import {
   Select,
   SelectContent,
@@ -8,6 +9,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 
 export type FilterOption = { label: string; value: string }
 
@@ -22,6 +24,8 @@ type Props = {
   allLabel: string
   /** Ícono del dominio que se filtra; ayuda a reconocer el control de un vistazo. */
   icon?: LucideIcon
+  /** Agrega un buscador: para listas largas, como las categorías. */
+  searchable?: boolean
 }
 
 /**
@@ -31,10 +35,46 @@ type Props = {
  * elegir una pasa a borde sólido con fondo, de modo que se ve al golpe cuáles filtros
  * están puestos sin tener que leer los valores.
  */
-export function FilterSelect({ label, value, onChange, options, allLabel, icon: Icon }: Props) {
+export function FilterSelect({ label, value, onChange, options, allLabel, icon: Icon, searchable }: Props) {
   const items = [{ label: allLabel, value: "all" }, ...options]
   const selected = options.find((o) => o.value === value)
   const isActive = !!selected
+
+  const triggerClassName = isActive
+    ? "gap-1.5 border-border bg-muted px-2.5 hover:bg-muted/70"
+    : "gap-1.5 border-dashed border-border/70 bg-transparent px-2.5 text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground"
+  const triggerContent = (
+    <>
+      {Icon && <Icon aria-hidden className="size-3.5 opacity-70" />}
+      <span className={isActive ? "text-muted-foreground" : ""}>{label}</span>
+      <span className={isActive ? "font-medium text-foreground" : ""}>
+        {selected?.label ?? allLabel}
+      </span>
+    </>
+  )
+
+  if (searchable) {
+    return (
+      <Combobox
+        options={items}
+        value={value ?? "all"}
+        onValueChange={(next) => onChange(next === "all" ? null : next)}
+        trigger={
+          <button
+            type="button"
+            aria-label={label}
+            className={cn(
+              "flex h-8 w-fit items-center rounded-lg border text-sm whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+              triggerClassName
+            )}
+          >
+            {triggerContent}
+            <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+          </button>
+        }
+      />
+    )
+  }
 
   return (
     <Select
@@ -42,19 +82,8 @@ export function FilterSelect({ label, value, onChange, options, allLabel, icon: 
       value={value ?? "all"}
       onValueChange={(next) => onChange(next === "all" ? null : next)}
     >
-      <SelectTrigger
-        aria-label={label}
-        className={
-          isActive
-            ? "gap-1.5 border-border bg-muted px-2.5 hover:bg-muted/70"
-            : "gap-1.5 border-dashed border-border/70 bg-transparent px-2.5 text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground"
-        }
-      >
-        {Icon && <Icon aria-hidden className="size-3.5 opacity-70" />}
-        <span className={isActive ? "text-muted-foreground" : ""}>{label}</span>
-        <span className={isActive ? "font-medium text-foreground" : ""}>
-          {selected?.label ?? allLabel}
-        </span>
+      <SelectTrigger aria-label={label} className={triggerClassName}>
+        {triggerContent}
       </SelectTrigger>
       {/*
         El popup por defecto copia el ancho del trigger y se superpone alineando la

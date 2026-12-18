@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { ExpenseCategory } from "@/types/expense-category"
+import { ExpenseCategorySelect } from "@/components/expense-category-select"
 
 type Truck = { id: string; licensePlate: string; model?: string }
 
@@ -99,11 +100,6 @@ export function AddFixedCostModal({ onSuccess }: AddFixedCostModalProps) {
   const scope = useWatch({ control, name: "scope" })
   const expenseCategoryId = useWatch({ control, name: "expenseCategoryId" })
 
-  const categoryItems = [
-    { label: "Sin categoría", value: "none" },
-    ...categories.map((c) => ({ label: c.name, value: c.id })),
-  ]
-
   async function onSubmit(data: FormValues) {
     try {
       const res = await fetchWithAuth(
@@ -160,24 +156,12 @@ export function AddFixedCostModal({ onSuccess }: AddFixedCostModalProps) {
 
             <Field>
               <Label>Categoría</Label>
-              <Select
-                items={categoryItems}
-                value={expenseCategoryId ?? "none"}
-                onValueChange={(v) => setValue("expenseCategoryId", v === "none" ? null : (v ?? null), { shouldValidate: true })}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Seleccionar categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {categoryItems.map((t) => (
-                      <SelectItem key={t.value} value={t.value}>
-                        {t.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <ExpenseCategorySelect
+                categories={categories}
+                value={expenseCategoryId}
+                onChange={(v) => setValue("expenseCategoryId", v, { shouldValidate: true })}
+                allowNone
+              />
               <FieldError errors={[errors.expenseCategoryId]} />
             </Field>
 

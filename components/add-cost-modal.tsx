@@ -30,6 +30,7 @@ import { MonthYearFields, type MonthYear } from "@/components/month-year-fields"
 import { MONTHS_OPTIONS, currentMonthYear, formatMonthYear, isValidYear, monthsBetween } from "@/lib/costs"
 import type { Truck } from "@/types/truck"
 import type { ExpenseCategory } from "@/types/expense-category"
+import { ExpenseCategorySelect } from "@/components/expense-category-select"
 
 const fixedSchema = z.object({
   name: z.string().min(1, "El nombre es requerido"),
@@ -92,7 +93,6 @@ function FixedCostForm({
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null)
   const [truckError, setTruckError] = useState(false)
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }))
 
   async function onSubmit(data: FixedFormValues) {
     if (endError) return
@@ -140,24 +140,11 @@ function FixedCostForm({
         </Field>
         <Field>
           <Label>Categoría</Label>
-          <Select
-            items={categoryItems}
-            value={expenseCategoryId ?? null}
-            onValueChange={(v) => setValue("expenseCategoryId", v === "none" ? null : (v ?? null))}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Seleccionar categoría" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {categoryItems.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <ExpenseCategorySelect
+            categories={categories}
+            value={expenseCategoryId}
+            onChange={(v) => setValue("expenseCategoryId", v)}
+          />
           <FieldError errors={[errors.expenseCategoryId]} />
         </Field>
         <Field>

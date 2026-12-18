@@ -4,14 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { fetchWithAuth } from "@/lib/api";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,6 +11,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import type { MaintenanceConcept, CreateMaintenanceConceptDto } from "@/types/maintenance";
 import type { ExpenseCategory } from "@/types/expense-category";
+import { ExpenseCategorySelect } from "@/components/expense-category-select";
 import { useState } from "react";
 
 const conceptSchema = z.object({
@@ -41,7 +34,6 @@ export default function AddConceptForm({
   onSuccess: (concept: MaintenanceConcept) => void;
 }) {
   const [isLoading, setIsLoading] = useState(false);
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }));
 
   const {
     control,
@@ -119,24 +111,11 @@ export default function AddConceptForm({
           name="expenseCategoryId"
           control={control}
           render={({ field }) => (
-            <Select
-              items={categoryItems}
-              value={field.value ?? null}
-              onValueChange={(v) => field.onChange(v || null)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Seleccionar categoría" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {categoryItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            <ExpenseCategorySelect
+              categories={categories}
+              value={field.value}
+              onChange={field.onChange}
+            />
           )}
         />
         {errors.expenseCategoryId && (

@@ -67,7 +67,7 @@ export default function ConceptDetailPage() {
   }, [conceptId]);
 
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <Link href="/mantenimientos/conceptos">
           <Button variant="ghost" size="icon" aria-label="Volver a conceptos">

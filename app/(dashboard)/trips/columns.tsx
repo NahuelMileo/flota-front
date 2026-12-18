@@ -63,6 +63,7 @@ export function getColumns(
     {
       id: "route",
       header: "Ruta",
+      meta: { mobile: "primary" },
       cell: ({ row }) => {
         const origin = row.original.origin;
         const destination = row.original.destination;

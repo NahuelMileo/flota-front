@@ -98,9 +98,14 @@ export default function OnboardingPage() {
       if (data.tenantId) {
         localStorage.setItem("tenantId", data.tenantId)
       }
+      if (data.name) {
+        localStorage.setItem("tenantName", data.name)
+      }
+      // Un código de chofer lo deja como chofer: va al portal, no al panel.
+      localStorage.setItem("role", data.role ?? "Member")
 
       setTimeout(() => {
-        window.location.href = "/dashboard"
+        window.location.href = data.role === "Driver" ? "/portal" : "/dashboard"
       }, 1500)
     } catch {
       toast.error("Error al unirse a la empresa", {

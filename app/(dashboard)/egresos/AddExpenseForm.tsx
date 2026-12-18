@@ -17,17 +17,28 @@ import {
 import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
+import { ExpenseCategorySelect } from "@/components/expense-category-select";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Expense } from "./columns";
-import { asksForOptionalKilometers } from "@/lib/expense-category-rules";
+import { refreshPendingReceipts } from "@/lib/pending-receipts";
+import { asksForOptionalKilometers, isFuelCategory, isTollCategory } from "@/lib/expense-category-rules";
+
+/** Comprobante de un chofer: camión y viaje vienen dados y todo se guarda en un solo pedido. */
+export type ReceiptContext = {
+  submissionId: string;
+  createdAtUtc: string;
+  kilometers: number | null;
+  truckId: string;
+  truckLicensePlate: string;
+  tripLabel: string | null;
+  isLast: boolean;
+};
 
 type ActiveTrip = { id: string; origin: string; destination: string };
-
-const FUEL_CATEGORY_NAMES = new Set(["Gasoil", "Arla32", "Arla 32", "Aceite"]);
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -97,6 +108,7 @@ export default function AddExpenseForm({
   categories,
   tripId,
   defaultTruckId,
+  receipt,
   onSuccess,
   onInstallmentsCreated,
 }: {
@@ -104,12 +116,14 @@ export default function AddExpenseForm({
   categories: ExpenseCategory[];
   tripId?: string;
   defaultTruckId?: string;
+  receipt?: ReceiptContext;
   onSuccess: (expenses: Expense[]) => void;
   // Habilita el pago en cuotas; se llama tras crear el plan (la respuesta no es un
   // expense, así que el padre debe refetchear el listado)
   onInstallmentsCreated?: () => void;
 }) {
-  const today = new Date();
+  // En un comprobante, el día en que el chofer mandó la foto.
+  const today = receipt ? new Date(receipt.createdAtUtc) : new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
   const activeTripRequestId = useRef(0);
@@ -139,7 +153,6 @@ export default function AddExpenseForm({
     })),
   ];
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }));
 
   const {
     register,
@@ -151,8 +164,8 @@ export default function AddExpenseForm({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
       date: todayIso,
-      truckId: defaultTruckId ?? null,
-      kilometers: null,
+      truckId: receipt?.truckId ?? defaultTruckId ?? null,
+      kilometers: receipt?.kilometers || null,
       installments: 1,
       items: [emptyItem()],
     },
@@ -165,7 +178,7 @@ export default function AddExpenseForm({
   const isInstallmentPlan = !!onInstallmentsCreated && watchedInstallments > 1;
   const hasAnyFuel = watchedItems.some((item) => {
     const cat = categories.find((c) => c.id === item.expenseCategoryId);
-    return cat ? FUEL_CATEGORY_NAMES.has(cat.name) : false;
+    return isFuelCategory(cat?.name);
   });
   // Mantenimiento y borracharia también piden km (opcional): actualizan el odómetro y los avisos.
   const hasAnyOptionalKm = watchedItems.some((item) => {
@@ -181,6 +194,34 @@ export default function AddExpenseForm({
 
   async function onSubmit(data: ExpenseFormValues) {
     try {
+      if (receipt) {
+        const res = await fetchWithAuth(`/api/driver-submissions/${receipt.submissionId}/expenses`, {
+          method: "POST",
+          body: JSON.stringify({
+            date: data.date,
+            km: data.kilometers,
+            items: data.items.map((item) => ({
+              value: item.value,
+              currency: item.currency,
+              expenseCategoryId: item.expenseCategoryId,
+              name: item.name || null,
+              liters: item.liters,
+              assignToTrip: !isTollCategory(categories.find((c) => c.id === item.expenseCategoryId)?.name),
+            })),
+          }),
+        });
+        if (!res.ok) {
+          const e = await res.json().catch(() => ({}));
+          if (res.status === 409 || e.message === "Submission was already reviewed.") {
+            refreshPendingReceipts();
+            throw new Error("Otra persona ya revisó este comprobante.");
+          }
+          throw new Error(e.message || e.title || "Error al guardar los egresos");
+        }
+        onSuccess(await res.json());
+        return;
+      }
+
       const effectiveTripId = tripId ?? activeTrip?.id ?? undefined;
 
       if (onInstallmentsCreated && data.installments > 1) {
@@ -244,24 +285,27 @@ export default function AddExpenseForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <FieldGroup>
-        <Field>
+      {/* Fecha y camión comparten fila: son los datos comunes a todos los gastos y en el
+          celular dos campos apilados empujaban el valor y la categoría fuera de pantalla. */}
+      <FieldGroup className="pb-0">
+        <div className="grid grid-cols-2 gap-3">
+        <Field className="min-w-0">
           <Label>Fecha</Label>
           <Input {...register("date")} type="date" />
           <FieldError errors={[errors.date]} />
         </Field>
 
-        {defaultTruckId ? (
-          <Field>
+        {defaultTruckId || receipt ? (
+          <Field className="min-w-0">
             <Label>Camión</Label>
             <Input
               disabled
-              value={trucks.find((t) => t.id === defaultTruckId)?.licensePlate || ""}
+              value={receipt?.truckLicensePlate ?? trucks.find((t) => t.id === defaultTruckId)?.licensePlate ?? ""}
               className="bg-muted cursor-not-allowed"
             />
           </Field>
         ) : (
-          <Field>
+          <Field className="min-w-0">
             <Label>Camión{isInstallmentPlan ? "" : " (opcional)"}</Label>
             <Controller
               name="truckId"
@@ -296,6 +340,7 @@ export default function AddExpenseForm({
             <FieldError errors={[errors.truckId]} />
           </Field>
         )}
+        </div>
 
         {onInstallmentsCreated && (
           <Field>
@@ -320,6 +365,13 @@ export default function AddExpenseForm({
           </Field>
         )}
 
+        {receipt?.tripLabel && (
+          <Field>
+            <Label>Viaje</Label>
+            <Input disabled value={receipt.tripLabel} className="bg-muted cursor-not-allowed" />
+          </Field>
+        )}
+
         {!tripId && activeTrip && (
           <Field>
             <Label>Viaje</Label>
@@ -332,11 +384,11 @@ export default function AddExpenseForm({
         )}
       </FieldGroup>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-5 space-y-3">
         {fields.map((field, index) => {
           const itemCatId = watchedItems[index]?.expenseCategoryId;
           const itemCat = categories.find((c) => c.id === itemCatId);
-          const isItemFuel = itemCat ? FUEL_CATEGORY_NAMES.has(itemCat.name) : false;
+          const isItemFuel = isFuelCategory(itemCat?.name);
 
           return (
             // Con un solo gasto la caja era marco por el marco; con varios, una regla
@@ -363,56 +415,54 @@ export default function AddExpenseForm({
                 </div>
               )}
 
-              <FieldGroup>
-                <Field>
-                  <Label>Nombre</Label>
-                  <Input
-                    {...register(`items.${index}.name`)}
-                    placeholder="Ej: Nafta viaje Montevideo"
-                  />
-                  <FieldError errors={[errors.items?.[index]?.name]} />
-                </Field>
-
+              {/* Orden de carga: lo que siempre se completa (valor, categoría) va primero y
+                  el nombre, que es opcional, al final. */}
+              <FieldGroup className="py-0">
                 <Field>
                   <Label>Valor</Label>
-                  <Input
-                    {...register(`items.${index}.value`, {
-                      setValueAs: (v) =>
-                        v === "" || v === null || v === undefined
-                          ? undefined
-                          : parseFloat(String(v).replace(",", ".")),
-                    })}
-                    type="number"
-                    step="0.01"
-                    placeholder="12000"
-                  />
+                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                    <Input
+                      {...register(`items.${index}.value`, {
+                        setValueAs: (v) =>
+                          v === "" || v === null || v === undefined
+                            ? undefined
+                            : parseFloat(String(v).replace(",", ".")),
+                      })}
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      placeholder="12000"
+                    />
+                    <Controller
+                      name={`items.${index}.currency`}
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          items={currencyItems}
+                          value={field.value}
+                          onValueChange={(value) => field.onChange(value ?? "BRL")}
+                        >
+                          <SelectTrigger className="w-full" aria-label="Moneda">
+                            {/* Solo el código: "BRL — Real brasileño" no entra al lado del valor. */}
+                            <SelectValue placeholder="Moneda">
+                              {(value: string | null) => value ?? "Moneda"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {currencyItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </div>
                   <FieldError errors={[errors.items?.[index]?.value]} />
                 </Field>
-
-                <Controller
-                  name={`items.${index}.currency`}
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      items={currencyItems}
-                      value={field.value}
-                      onValueChange={(value) => field.onChange(value ?? "BRL")}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Seleccionar moneda" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {currencyItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
 
                 <Field>
                   <Label>Categoría</Label>
@@ -420,29 +470,23 @@ export default function AddExpenseForm({
                     name={`items.${index}.expenseCategoryId`}
                     control={control}
                     render={({ field }) => (
-                      <Select
-                        items={categoryItems}
-                        value={field.value ?? null}
-                        onValueChange={(value) =>
-                          field.onChange(value === "none" ? null : value)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Seleccionar categoría" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {categoryItems.map((item) => (
-                              <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                      <ExpenseCategorySelect
+                        categories={categories}
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
                     )}
                   />
                   <FieldError errors={[errors.items?.[index]?.expenseCategoryId]} />
+                </Field>
+
+                <Field>
+                  <Label>Nombre</Label>
+                  <Input
+                    {...register(`items.${index}.name`)}
+                    placeholder="Ej: Diesel viaje Montevideo"
+                  />
+                  <FieldError errors={[errors.items?.[index]?.name]} />
                 </Field>
 
                 {isItemFuel && !isInstallmentPlan && (
@@ -468,7 +512,7 @@ export default function AddExpenseForm({
         })}
       </div>
 
-      {(hasAnyFuel || hasAnyOptionalKm) && !isInstallmentPlan && (
+      {(hasAnyFuel || hasAnyOptionalKm || receipt) && !isInstallmentPlan && (
         <Field className="mt-3">
           <Label>Kilómetros</Label>
           <Input
@@ -493,17 +537,19 @@ export default function AddExpenseForm({
           className="mt-3 w-full"
           onClick={() => append(emptyItem())}
         >
-          + Agregar gasto
+          {receipt ? "+ Otro gasto de este comprobante" : "+ Agregar otro gasto"}
         </Button>
       )}
 
       <SheetFormActions submitLabel={
-          isInstallmentPlan
+          receipt
+            ? receipt.isLast ? "Guardar y terminar" : "Guardar y seguir"
+            : isInstallmentPlan
             ? "Crear plan de cuotas"
             : fields.length > 1
               ? `Guardar ${fields.length} egresos`
               : "Agregar egreso"
-        } isSubmitting={isSubmitting} />
+        } isSubmitting={isSubmitting} className={receipt && "md:mx-0 md:px-0"} />
     </form>
   );
 }

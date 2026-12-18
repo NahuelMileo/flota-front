@@ -40,23 +40,24 @@ export default function TruckCostsPage() {
   } = useTruckCosts(id, year)
 
   return (
-    <div className="p-6 flex flex-col gap-5">
+    <div className="p-4 md:p-6 flex flex-col gap-5">
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link
           href={`/camiones/${id}`}
-          className="text-muted-foreground hover:text-foreground transition-colors"
+          aria-label="Volver al camión"
+          className="-m-2 shrink-0 p-2 text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         {truckLoading ? (
           <Skeleton className="h-7 w-52" />
         ) : truck ? (
-          <div>
-            <h1 className="text-xl font-bold leading-none">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold leading-tight">
               {truck.licensePlate}
               {truck.model && (
-                <span className="font-normal text-muted-foreground ml-2">
+                <span className="block text-base font-normal text-muted-foreground sm:ml-2 sm:inline sm:text-xl">
                   — {truck.model}{truck.year ? ` (${truck.year})` : ""}
                 </span>
               )}

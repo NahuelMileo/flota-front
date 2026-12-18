@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { copyText } from "@/lib/clipboard"
 import { apiUrl, fetchWithAuth } from "@/lib/api"
 
 // Asistentes de IA (ChatGPT, Claude) conectados al servidor MCP de Kilometría.
@@ -62,7 +63,10 @@ export function AiConnectionsSection() {
   }, [])
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(mcpUrl)
+    if (!(await copyText(mcpUrl))) {
+      toast.error("No se pudo copiar. Copialo a mano.")
+      return
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

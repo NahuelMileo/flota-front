@@ -20,9 +20,17 @@ import {
   Wrench,
   Users,
   CalendarClock,
+  IdCardIcon,
+  RouteIcon,
 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
+import { usePendingReceipts } from "@/lib/pending-receipts";
+import { usePendingTrips } from "@/lib/pending-trips";
+import { useMyAccess } from "@/lib/my-access";
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pendingReceipts = usePendingReceipts();
+  const pendingTrips = usePendingTrips();
+  const drives = useMyAccess()?.drives ?? false;
   const [userInfo, setUserInfo] = useState({
     username: "",
     email: "",
@@ -52,10 +60,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         label: "Operación",
         items: [
           { title: "Dashboard", url: "/dashboard", icon: <LayoutDashboardIcon /> },
-          { title: "Viajes", url: "/trips", icon: <MapPin /> },
+          { title: "Viajes", url: "/trips", icon: <MapPin />, badge: pendingTrips?.length },
           { title: "Camiones", url: "/camiones", icon: <TruckIcon /> },
           { title: "Mantenimientos", url: "/mantenimientos", icon: <Wrench /> },
           { title: "Vencimientos", url: "/vencimientos", icon: <CalendarClock /> },
+          { title: "Choferes", url: "/choferes", icon: <IdCardIcon /> },
+          // Solo para quien usa el panel y además maneja.
+          ...(drives ? [{ title: "Mi portal de chofer", url: "/portal", icon: <RouteIcon /> }] : []),
         ],
       },
       {
@@ -63,7 +74,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         items: [
           { title: "Cuentas a Recibir", url: "/cuentas-a-recibir", icon: <HandCoins /> },
           { title: "Ingresos", url: "/ingresos", icon: <DollarSign /> },
-          { title: "Egresos", url: "/egresos", icon: <BanknoteArrowDown /> },
+          { title: "Egresos", url: "/egresos", icon: <BanknoteArrowDown />, badge: pendingReceipts?.length },
           { title: "Costos fijos", url: "/costos", icon: <ReceiptIcon /> },
         ],
       },

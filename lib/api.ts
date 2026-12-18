@@ -10,6 +10,7 @@ function clearSessionAndRedirect(path: string) {
   localStorage.removeItem("tenantId");
   localStorage.removeItem("tenantName");
   localStorage.removeItem("displayCurrency");
+  localStorage.removeItem("role");
   window.location.href = path;
 }
 
@@ -52,6 +53,15 @@ function refreshSessionOnce(): Promise<void> {
   return refreshInFlight;
 }
 
+/*
+  Con FormData (fotos del portal del chofer) NO se pone Content-Type: el navegador lo arma con el
+  boundary del multipart. Forzar "application/json" rompe la subida.
+*/
+function jsonHeaders(options: RequestInit): HeadersInit {
+  if (options.body instanceof FormData) return { ...options.headers }
+  return { "Content-Type": "application/json", ...options.headers }
+}
+
 export async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
   // Acepta rutas relativas ("/api/trucks") y las resuelve contra la API
   if (url.startsWith('/')) url = apiUrl(url);
@@ -59,10 +69,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
   let res = await fetch(url, {
     ...options,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers: jsonHeaders(options),
   });
 
   if (res.status === 401) {
@@ -71,10 +78,7 @@ export async function fetchWithAuth(url: string, options: RequestInit = {}): Pro
     res = await fetch(url, {
       ...options,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
+      headers: jsonHeaders(options),
     });
   }
 

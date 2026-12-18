@@ -38,14 +38,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -56,6 +48,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import type { ExpenseCategory } from "@/types/expense-category"
+import { ExpenseCategorySelect } from "@/components/expense-category-select"
 import type { CostEntry } from "@/types/costs"
 
 const editSchema = z.object({
@@ -96,7 +89,6 @@ function EditFixedCostModal({
 
   const expenseCategoryId = watch("expenseCategoryId")
 
-  const categoryItems = categories.map((c) => ({ label: c.name, value: c.id }))
 
   async function onSubmit(data: EditFormValues) {
     try {
@@ -137,22 +129,11 @@ function EditFixedCostModal({
               </Field>
               <Field>
                 <Label>Categoría</Label>
-                <Select
-                  items={categoryItems}
-                  value={expenseCategoryId ?? null}
-                  onValueChange={(v) => setValue("expenseCategoryId", v === "none" ? null : (v ?? null), { shouldValidate: true })}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Seleccionar categoría" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {categoryItems.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <ExpenseCategorySelect
+                  categories={categories}
+                  value={expenseCategoryId}
+                  onChange={(v) => setValue("expenseCategoryId", v, { shouldValidate: true })}
+                />
                 <FieldError errors={[errors.expenseCategoryId]} />
               </Field>
               <Field>
@@ -253,7 +234,7 @@ export default function CostosPage() {
     .reduce((acc, entry) => acc + getEntryDisplayAmount(entry), 0)
 
   return (
-    <div className="p-6 flex flex-col gap-5">
+    <div className="p-4 md:p-6 flex flex-col gap-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">

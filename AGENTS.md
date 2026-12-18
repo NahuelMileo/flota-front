@@ -85,6 +85,7 @@ Usá el que existe; no crees una variante local.
 |---|---|
 | Listado | `components/data-table.tsx` (`DataTable`, `DataTableSkeleton`). Con paginado del servidor: prop `serverSide` |
 | Filtro de listado | `components/filter-select.tsx` (`FilterSelect`), no un `<Select>` con borde |
+| Categoría de egreso | `components/expense-category-select.tsx` (`ExpenseCategorySelect`, con buscador) |
 | Formulario de alta/edición | `Sheet` + formulario + `components/sheet-form-actions.tsx` |
 | Borrar | `AlertDialog` con confirmación |
 | Recarga con datos en pantalla | `components/refreshing.tsx` |

@@ -23,6 +23,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/costos": "Costos fijos",
   "/vencimientos": "Vencimientos",
   "/clientes": "Clientes",
+  "/choferes": "Choferes",
   "/configuracion": "Configuración",
 };
 
@@ -63,44 +64,63 @@ export function SiteHeader() {
 
   const title = getTitleFromPathname(pathname);
 
+  const currencyToggle = (
+    <div
+      role="group"
+      aria-label="Moneda de visualización"
+      className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
+    >
+      {CURRENCIES.map((cur) => (
+        <button
+          key={cur}
+          type="button"
+          aria-pressed={displayCurrency === cur}
+          onClick={() => setDisplayCurrency(cur)}
+          className={`flex h-full cursor-pointer items-center rounded-md px-2 text-xs font-medium transition-colors ${
+            displayCurrency === cur
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {cur}
+        </button>
+      ))}
+    </div>
+  );
+
+  const datePicker = (
+    <DatePicker
+      value={selectedDate}
+      onChange={(d) => setSelectedDate(d ?? null)}
+    />
+  );
+
+  // En el celular no entran título, moneda, mes y campanita en una fila de ~390px: el
+  // título se partía en tres renglones y el mes quedaba cortado fuera de la pantalla.
+  // Ahí la primera fila queda para navegar (menú, título, campanita) y moneda + mes
+  // bajan a una segunda fila. Desde md vuelve a ser una sola fila.
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-      <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
-        <SidebarTrigger className="-ml-1" />
+    <header className="shrink-0 transition-[width,height] ease-linear">
+      <div className="flex h-(--header-height) w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
+        {/* En el celular el menú se abre desde "Más" en la barra de abajo. */}
+        <SidebarTrigger className="-ml-1 hidden shrink-0 md:inline-flex" />
         <Separator
           orientation="vertical"
-          className="mx-2 h-4 data-vertical:self-auto"
+          className="mx-2 hidden h-4 data-vertical:self-auto md:block"
         />
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-        <div className="ml-auto flex items-center gap-2">
-          <div
-            role="group"
-            aria-label="Moneda de visualización"
-            className="flex h-8 items-center gap-0.5 rounded-lg bg-muted p-0.5"
-          >
-            {CURRENCIES.map((cur) => (
-              <button
-                key={cur}
-                type="button"
-                aria-pressed={displayCurrency === cur}
-                onClick={() => setDisplayCurrency(cur)}
-                className={`flex h-full cursor-pointer items-center rounded-md px-2 text-xs font-medium transition-colors ${
-                  displayCurrency === cur
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {cur}
-              </button>
-            ))}
+        <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">{title}</h1>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
+            {currencyToggle}
+            {datePicker}
           </div>
-          <DatePicker
-            value={selectedDate}
-            onChange={(d) => setSelectedDate(d ?? null)}
-          />
           <ThemeToggle />
           <NotificationsBell />
         </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 md:hidden">
+        {currencyToggle}
+        {datePicker}
       </div>
     </header>
   );

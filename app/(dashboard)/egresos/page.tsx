@@ -27,6 +27,8 @@ import { useCurrency } from "@/context/currency-context";
 import AddExpenseForm from "./AddExpenseForm";
 import EditExpenseForm from "./EditExpenseForm";
 import { FilterSelect } from "@/components/filter-select";
+import { PendingReceipts } from "@/components/driver/receipt-queue";
+import { ReceiptDialog } from "@/components/driver/receipt-dialog";
 import { useRetained } from "@/hooks/use-retained";
 
 
@@ -40,6 +42,7 @@ export default function ExpensePage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const shownExpense = useRetained(editingExpense);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -165,9 +168,13 @@ export default function ExpensePage() {
   }, [total, previousMonthTotal]);
 
   // ================= CRUD =================
-  const handleAddExpense = (newExpenses: Expense[]) => {
+  const appendExpenses = (newExpenses: Expense[]) => {
     const visible = newExpenses.filter((e) => isInSelectedMonth(e.date, selectedDate));
     setExpenses((prev) => [...prev, ...visible]);
+  };
+
+  const handleAddExpense = (newExpenses: Expense[]) => {
+    appendExpenses(newExpenses);
     setIsAddDialogOpen(false);
   };
 
@@ -199,7 +206,8 @@ export default function ExpensePage() {
       getColumns(
         (expense) => setEditingExpense(expense),
         handleDeleteExpense,
-        displayCurrency
+        displayCurrency,
+        setReceiptId
       ),
     [handleDeleteExpense, displayCurrency]
   );
@@ -207,7 +215,12 @@ export default function ExpensePage() {
   // ================= FILTER OPTIONS =================
   // ================= UI =================
   return (
-    <div className="p-6 flex flex-col gap-4">
+    // pb-20 en el celular: deja lugar al botón fijo de "Agregar egreso", que va encima de la
+    // barra de navegación (el layout ya reserva el alto de la barra).
+    <div className="p-4 pb-20 md:p-6 flex flex-col gap-4">
+      <PendingReceipts trucks={trucks} categories={categories} onCreated={appendExpenses} />
+      <ReceiptDialog submissionId={receiptId} onClose={() => setReceiptId(null)} />
+
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect
@@ -228,9 +241,18 @@ export default function ExpensePage() {
             ...categories.map((c) => ({ label: c.name, value: c.id })),
           ]}
           allLabel="Todas"
+          searchable
         />
         <Sheet open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <SheetTrigger render={<Button className="ml-auto">Añadir egreso</Button>} />
+          {/* Cargar un egreso es lo que más se hace desde el celular: ahí el botón queda fijo
+              abajo, al alcance del pulgar, en vez de solo en un renglón entre los filtros. */}
+          <SheetTrigger
+            render={
+              <Button className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 h-11 shadow-lg md:static md:ml-auto md:h-8 md:shadow-none">
+                Agregar egreso
+              </Button>
+            }
+          />
 
           <SheetContent className="overflow-y-auto">
             <SheetHeader>

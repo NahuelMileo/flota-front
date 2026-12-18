@@ -186,7 +186,7 @@ export default function IncomePage() {
 
   // ================= UI =================
   return (
-    <div className="p-6 flex flex-col gap-4">
+    <div className="p-4 md:p-6 flex flex-col gap-4">
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect
@@ -206,7 +206,7 @@ export default function IncomePage() {
           allLabel="Todos"
         />
         <Sheet open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <SheetTrigger render={<Button className="ml-auto">Añadir ingreso</Button>} />
+          <SheetTrigger render={<Button className="ml-auto">Agregar ingreso</Button>} />
 
           <SheetContent className="overflow-y-auto">
             <SheetHeader>

@@ -1,12 +1,14 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 type Props = {
   submitLabel: string
   isSubmitting: boolean
   /** Texto mientras se envía; por defecto "Guardando...". */
   submittingLabel?: string
+  className?: string
 }
 
 /**
@@ -19,9 +21,10 @@ export function SheetFormActions({
   submitLabel,
   isSubmitting,
   submittingLabel = "Guardando...",
+  className,
 }: Props) {
   return (
-    <div className="sticky bottom-0 -mx-4 mt-6 border-t bg-background px-4 py-3">
+    <div className={cn("sticky bottom-0 -mx-4 mt-6 border-t bg-background px-4 py-3", className)}>
       <Button type="submit" className="w-full border-primary" disabled={isSubmitting}>
         {isSubmitting ? submittingLabel : submitLabel}
       </Button>
