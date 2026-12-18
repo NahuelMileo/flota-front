@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { FlagIcon, LogOutIcon, PlayIcon, ReceiptIcon, RotateCcwIcon } from "lucide-react"
+import Link from "next/link"
+import { FlagIcon, LayoutDashboardIcon, LogOutIcon, PlayIcon, ReceiptIcon, RotateCcwIcon } from "lucide-react"
 import { parseISO, format } from "date-fns"
 import { es } from "date-fns/locale"
 import { toast } from "sonner"
@@ -28,6 +29,11 @@ export default function DriverPortalPage() {
   const load = useCallback(async () => {
     try {
       const res = await fetchWithAuth("/api/driver/me")
+      // No maneja (o le sacaron el camión) y tiene el panel: no hay nada para mostrarle acá.
+      if (res.status === 404 && localStorage.getItem("role") !== "Driver") {
+        window.location.href = "/dashboard"
+        return
+      }
       if (!res.ok) throw new Error()
       setPortal(await res.json())
       setLoadError(false)
@@ -52,6 +58,8 @@ export default function DriverPortalPage() {
     window.location.href = "/login"
   }
 
+  // El layout ya esperó a estar en el navegador para montar esto.
+  const hasPanel = localStorage.getItem("role") !== "Driver"
   const trip = portal?.activeTrip ?? null
   const inProgress = trip?.status === "InProgress"
   const route = trip && `${trip.origin} → ${trip.destination}`
@@ -67,10 +75,17 @@ export default function DriverPortalPage() {
             <TruckPlate plate={portal.truck.licensePlate} color={portal.truck.color} />
           ) : null}
         </div>
-        <Button variant="ghost" size="sm" onClick={logout}>
-          <LogOutIcon />
-          Salir
-        </Button>
+        {hasPanel ? (
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard" />}>
+            <LayoutDashboardIcon />
+            Ir al panel
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={logout}>
+            <LogOutIcon />
+            Salir
+          </Button>
+        )}
       </header>
 
       {loadError && (

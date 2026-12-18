@@ -25,7 +25,9 @@ export function DriverActivityToasts() {
     const newest = submissions.at(-1)?.createdAtUtc ?? ""
     if (since === null || newest > since) latest.current = newest
     if (since === null) return
-    const fresh = submissions.filter((s) => s.createdAtUtc > since)
+    // Lo que mandó uno mismo desde el portal no se avisa.
+    const me = localStorage.getItem("userId")
+    const fresh = submissions.filter((s) => s.createdAtUtc > since && s.userId !== me)
     if (fresh.length === 0) return
 
     const last = fresh[fresh.length - 1]

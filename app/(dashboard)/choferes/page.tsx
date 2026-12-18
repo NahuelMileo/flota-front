@@ -213,7 +213,7 @@ function Drivers() {
   }
 
   if (forbidden) {
-    return <p className="py-8 text-sm text-muted-foreground">Solo el dueño de la empresa gestiona los choferes.</p>
+    return <p className="py-8 text-sm text-muted-foreground">Solo un administrador gestiona los choferes.</p>
   }
 
   return (

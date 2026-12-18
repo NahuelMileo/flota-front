@@ -6,8 +6,9 @@ import { useEffect, useState } from "react"
   Portal del chofer: fuera de (dashboard) a propósito. El chofer no usa el panel: sin sidebar,
   sin filtros de mes ni moneda, solo sus tres acciones. Pensado para el celular.
 
-  El guard es de comodidad (el back responde 403 a un no-chofer en /api/driver): sin sesión va
-  al login, y alguien de oficina vuelve al panel.
+  También lo usa quien tiene el panel y además maneja (un administrador con camión asignado). El
+  guard solo mira que haya sesión: quién maneja lo dice el back, y a quien no maneja la página lo
+  devuelve al panel.
 */
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState(false)
@@ -15,10 +16,6 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!localStorage.getItem("isAuthenticated")) {
       window.location.href = "/login"
-      return
-    }
-    if (localStorage.getItem("role") !== "Driver") {
-      window.location.href = "/dashboard"
       return
     }
     // Igual que AuthGuard: localStorage solo existe en el navegador, se lee después de montar.

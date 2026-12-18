@@ -21,13 +21,16 @@ import {
   Users,
   CalendarClock,
   IdCardIcon,
+  RouteIcon,
 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 import { usePendingReceipts } from "@/lib/pending-receipts";
 import { usePendingTrips } from "@/lib/pending-trips";
+import { useMyAccess } from "@/lib/my-access";
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pendingReceipts = usePendingReceipts();
   const pendingTrips = usePendingTrips();
+  const drives = useMyAccess()?.drives ?? false;
   const [userInfo, setUserInfo] = useState({
     username: "",
     email: "",
@@ -62,6 +65,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           { title: "Mantenimientos", url: "/mantenimientos", icon: <Wrench /> },
           { title: "Vencimientos", url: "/vencimientos", icon: <CalendarClock /> },
           { title: "Choferes", url: "/choferes", icon: <IdCardIcon /> },
+          // Solo para quien usa el panel y además maneja.
+          ...(drives ? [{ title: "Mi portal de chofer", url: "/portal", icon: <RouteIcon /> }] : []),
         ],
       },
       {

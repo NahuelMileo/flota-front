@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { copyText } from "@/lib/clipboard"
 import { fetchWithAuth } from "@/lib/api"
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { BellRing, Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, Smartphone, X } from "lucide-react"
 import { PushSettingsSection } from "@/components/notifications/push-settings"
+import { TeamSection } from "@/components/team-section"
 import { WidgetSection } from "@/components/widget-section"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
 import type { ExpenseCategory } from "@/types/expense-category"
@@ -91,11 +93,15 @@ function InviteCodeSection() {
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 border-b pb-2 font-semibold">
         <Users className="size-4 text-muted-foreground" />
-        Equipo
+        Invitar a alguien
       </h2>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Generá un código de invitación temporal para que un nuevo usuario se una a tu empresa. El código es válido por 5 minutos y de un solo uso.
+          Generá un código para que un nuevo usuario se una a tu empresa con acceso de oficina. Vale 5 minutos y se usa una sola vez. Para sumar un chofer, usá el código de{" "}
+          <Link href="/choferes" className="underline underline-offset-4">
+            Choferes
+          </Link>
+          .
         </p>
 
         {joinCode && secondsLeft > 0 ? (
@@ -675,7 +681,12 @@ export default function ConfiguracionPage() {
 
         {/* Content */}
         <div className="flex-1 space-y-4 min-w-0">
-          {activeSection === "equipo" && <InviteCodeSection />}
+          {activeSection === "equipo" && (
+            <div className="space-y-8">
+              <TeamSection />
+              <InviteCodeSection />
+            </div>
+          )}
           {activeSection === "categorias" && <CategoriesSection />}
           {activeSection === "avisos" && <PushSettingsSection />}
           {activeSection === "seguridad" && <ChangePasswordSection />}
