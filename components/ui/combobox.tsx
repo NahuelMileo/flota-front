@@ -1,13 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactElement } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { normalizeText } from "@/lib/normalize-text";
 import { cn } from "@/lib/utils";
 
-export type ComboboxOption = { label: string; value: string };
+export type ComboboxOption = {
+  label: string;
+  value: string;
+  /** Rótulo del grupo; se muestra una vez, cuando cambia respecto de la opción anterior. */
+  group?: string;
+};
 
 export function Combobox({
   options,
@@ -33,7 +38,10 @@ export function Combobox({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   const selected = options.find((o) => o.value === value);
   const filtered = useMemo(
@@ -44,6 +52,20 @@ export function Combobox({
     [options, search]
   );
 
+  function choose(next: string) {
+    onValueChange(next);
+    setOpen(false);
+  }
+
+  // Con flechas, la opción activa tiene que quedar a la vista dentro de la lista.
+  function scrollToIndex(index: number) {
+    requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-index="${index}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   return (
     <Popover
       open={open}
@@ -51,7 +73,11 @@ export function Combobox({
         setOpen(next);
         if (next) {
           setSearch("");
-          requestAnimationFrame(() => inputRef.current?.focus());
+          setActiveIndex(Math.max(0, options.findIndex((o) => o.value === value)));
+          requestAnimationFrame(() => {
+            inputRef.current?.focus();
+            scrollToIndex(Math.max(0, options.findIndex((o) => o.value === value)));
+          });
         }
       }}
     >
@@ -79,33 +105,55 @@ export function Combobox({
             ref={inputRef}
             placeholder={searchPlaceholder}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-activedescendant={filtered[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setActiveIndex(0);
+              scrollToIndex(0);
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && filtered.length > 0) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
-                onValueChange(filtered[0].value);
-                setOpen(false);
+                if (filtered.length === 0) return;
+                const step = e.key === "ArrowDown" ? 1 : -1;
+                const next = (activeIndex + step + filtered.length) % filtered.length;
+                setActiveIndex(next);
+                scrollToIndex(next);
+              } else if (e.key === "Enter" && filtered[activeIndex]) {
+                e.preventDefault();
+                choose(filtered[activeIndex].value);
               }
             }}
           />
         </div>
-        <div className="max-h-64 overflow-y-auto p-2">
+        <div ref={listRef} id={listId} role="listbox" className="max-h-64 overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <p className="px-2 py-4 text-center text-sm text-muted-foreground">
               {emptyMessage}
             </p>
           ) : (
-            filtered.map((option) => (
+            filtered.map((option, index) => (
+              <Fragment key={option.value}>
+              {!search.trim() && option.group && option.group !== filtered[index - 1]?.group && (
+                <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground first:pt-0">
+                  {option.group}
+                </p>
+              )}
               <button
-                key={option.value}
+                id={`${listId}-${index}`}
+                data-index={index}
                 type="button"
-                onClick={() => {
-                  onValueChange(option.value);
-                  setOpen(false);
-                }}
+                role="option"
+                aria-selected={option.value === value}
+                tabIndex={-1}
+                onClick={() => choose(option.value)}
+                onMouseMove={() => setActiveIndex(index)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
-                  option.value === value && "bg-accent/50"
+                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm",
+                  index === activeIndex && "bg-accent text-accent-foreground"
                 )}
               >
                 <Check
@@ -116,6 +164,7 @@ export function Combobox({
                 />
                 <span className="truncate">{option.label}</span>
               </button>
+              </Fragment>
             ))
           )}
         </div>

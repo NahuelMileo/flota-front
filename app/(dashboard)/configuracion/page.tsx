@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { fetchWithAuth } from "@/lib/api"
 import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -20,9 +19,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Bot, Check, Copy, RefreshCw, Trash2, Users, Tag, Lock } from "lucide-react"
+import { Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, X } from "lucide-react"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
 import type { ExpenseCategory } from "@/types/expense-category"
+import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules"
+import { normalizeText } from "@/lib/normalize-text"
 
 type JoinCode = { code: string; expiresAtUtc: string }
 
@@ -138,11 +139,176 @@ function InviteCodeSection() {
   )
 }
 
+// Nombres que activan funciones (litros, km, salario del chofer): renombrarlos las corta.
+function hasNameBasedBehavior(name: string): boolean {
+  return isFuelCategory(name) || asksForOptionalKilometers(name) || normalizeText(name).includes("salari")
+}
+
+function sortByName(list: ExpenseCategory[]): ExpenseCategory[] {
+  return [...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+}
+
+function usageLabel(category: ExpenseCategory): string {
+  if (category.expenseCount > 0) {
+    return `${category.expenseCount} ${category.expenseCount === 1 ? "egreso" : "egresos"}`
+  }
+  return category.inUse ? "En uso" : "Sin uso"
+}
+
+function CategoryRow({
+  category,
+  onRenamed,
+  onDelete,
+}: {
+  category: ExpenseCategory
+  onRenamed: (updated: ExpenseCategory) => void
+  onDelete: (category: ExpenseCategory) => void
+}) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [name, setName] = useState(category.name)
+  const [isSaving, setIsSaving] = useState(false)
+  const trimmed = name.trim()
+  const canSave = trimmed.length >= 2 && trimmed.length <= 100 && trimmed !== category.name
+
+  function cancel() {
+    setName(category.name)
+    setIsEditing(false)
+  }
+
+  async function save() {
+    if (!canSave) {
+      if (trimmed === category.name) setIsEditing(false)
+      return
+    }
+    setIsSaving(true)
+    try {
+      const res = await fetchWithAuth(`/api/expense-categories/${category.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      })
+      if (res.status === 400) {
+        toast.error("Ya existe una categoría con ese nombre.")
+        return
+      }
+      if (!res.ok) throw new Error()
+      onRenamed(await res.json())
+      setIsEditing(false)
+      toast.success("Categoría renombrada")
+    } catch {
+      toast.error("Error al renombrar la categoría")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  if (isEditing) {
+    return (
+      <li className="flex flex-col gap-1.5 py-2">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <Input
+            autoFocus
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancel()
+            }}
+            aria-label="Nuevo nombre de la categoría"
+            className="h-8 flex-1"
+          />
+          <Button type="submit" size="icon-sm" aria-label="Guardar nombre" disabled={!canSave || isSaving}>
+            <Check className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Cancelar" onClick={cancel}>
+            <X className="size-4" />
+          </Button>
+        </form>
+        {hasNameBasedBehavior(category.name) && (
+          <p className="text-xs text-muted-foreground">
+            Por su nombre, esta categoría pide litros o km al cargar un egreso, o se usa para el salario del chofer.
+            Con otro nombre puede dejar de hacerlo.
+          </p>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <li className="flex items-center justify-between gap-3 py-2">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <span className="truncate text-sm">{category.name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{usageLabel(category)}</span>
+      </div>
+      <div className="flex shrink-0 items-center">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Renombrar ${category.name}`}
+          className="text-muted-foreground"
+          onClick={() => setIsEditing(true)}
+        >
+          <Pencil className="size-4" />
+        </Button>
+        {category.inUse ? (
+          // Se borra solo lo que no se usa: así no queda ningún egreso sin categoría.
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled
+            aria-label={`${category.name} está en uso y no se puede eliminar`}
+            title="Está en uso: no se puede eliminar"
+            className="text-muted-foreground"
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        ) : (
+          <AlertDialog>
+            <AlertDialogTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Eliminar ${category.name}`}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              }
+            />
+            <AlertDialogContent size="sm">
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Eliminar categoría?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Se eliminará la categoría <strong>{category.name}</strong>. No tiene egresos cargados.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={() => onDelete(category)}>
+                  Eliminar
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
+    </li>
+  )
+}
+
 function CategoriesSection() {
   const [categories, setCategories] = useState<ExpenseCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [newName, setNewName] = useState("")
   const [isAdding, setIsAdding] = useState(false)
+  const [search, setSearch] = useState("")
 
   useEffect(() => {
     loadCategories()
@@ -153,7 +319,7 @@ function CategoriesSection() {
     try {
       const res = await fetchWithAuth(`/api/expense-categories`)
       if (!res.ok) throw new Error()
-      setCategories(await res.json())
+      setCategories(sortByName(await res.json()))
     } catch {
       toast.error("Error al cargar categorías")
     } finally {
@@ -175,9 +341,13 @@ function CategoriesSection() {
           body: JSON.stringify({ name }),
         }
       )
+      if (res.status === 400) {
+        toast.error("Ya existe una categoría con ese nombre.")
+        return
+      }
       if (!res.ok) throw new Error()
       const created: ExpenseCategory = await res.json()
-      setCategories((prev) => [...prev, created])
+      setCategories((prev) => sortByName([...prev, created]))
       setNewName("")
       toast.success("Categoría creada")
     } catch {
@@ -205,6 +375,9 @@ function CategoriesSection() {
     }
   }
 
+  const query = normalizeText(search.trim())
+  const visible = query ? categories.filter((c) => normalizeText(c.name).includes(query)) : categories
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="border-b pb-2 font-semibold">Categorías de egresos</h2>
@@ -215,12 +388,22 @@ function CategoriesSection() {
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="Nombre de la nueva categoría"
+          maxLength={100}
           className="flex-1"
         />
-        <Button type="submit" disabled={isAdding || !newName.trim()} size="sm" className="border-primary">
+        <Button type="submit" disabled={isAdding || newName.trim().length < 2} size="sm" className="border-primary">
           Agregar
         </Button>
       </form>
+
+      {categories.length > 10 && (
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={`Buscar entre ${categories.length} categorías`}
+          aria-label="Buscar categoría"
+        />
+      )}
 
       {/* List */}
       {isLoading ? (
@@ -231,50 +414,19 @@ function CategoriesSection() {
         </div>
       ) : categories.length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay categorías registradas.</p>
+      ) : visible.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Ninguna categoría coincide con la búsqueda.</p>
       ) : (
         <ul className="divide-y">
-          {categories.map((cat) => (
-            <li key={cat.id} className="flex items-center justify-between py-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm">{cat.name}</span>
-                {cat.isDefault && (
-                  <Badge variant="outline" className="text-xs text-muted-foreground">
-                    Por defecto
-                  </Badge>
-                )}
-              </div>
-              <AlertDialog>
-                <AlertDialogTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Eliminar categoría"
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  }
-                />
-                <AlertDialogContent size="sm">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>¿Eliminar categoría?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Se eliminará la categoría <strong>{cat.name}</strong>. Si está en uso por algún egreso o costo fijo, no se podrá eliminar.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant="destructive"
-                      onClick={() => handleDelete(cat)}
-                    >
-                      Eliminar
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </li>
+          {visible.map((cat) => (
+            <CategoryRow
+              key={cat.id}
+              category={cat}
+              onRenamed={(updated) =>
+                setCategories((prev) => sortByName(prev.map((c) => (c.id === updated.id ? updated : c))))
+              }
+              onDelete={handleDelete}
+            />
           ))}
         </ul>
       )}

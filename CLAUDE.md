@@ -120,7 +120,8 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 ## Egresos (`/egresos`)
 
 - **Categorías dinámicas:** los egresos usan `ExpenseCategory` (`{ id, name, isDefault }`) de GET `/api/expense-categories` — ya no existe el enum numérico de 17 tipos ni `lib/expense-types.ts`
-- Las categorías se administran (CRUD) desde `/configuracion`
+- Las categorías se administran desde `/configuracion`: alta, renombre en la fila, buscador (más de 10) y la cantidad de egresos de cada una. Borrar solo se habilita si `inUse` es false. El back rechaza nombres repetidos (sin acentos ni mayúsculas) con 400
+- En los selectores, las 5 más usadas (`expenseCount`) van primero, en el grupo "Más usadas"
 - Filtros: por camión, por categoría (`expenseCategoryId`)
 - Filtro por camión también coincide por `truckLicensePlate` cuando `truckId` es null
 - Total con `TotalLine` (si hay camión seleccionado, suma el costo fijo mensual del summary) — sin card
