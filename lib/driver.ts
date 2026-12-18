@@ -68,3 +68,7 @@ export async function compressImage(file: File, maxSide = 1600, quality = 0.8): 
     URL.revokeObjectURL(url)
   }
 }
+
+/** Lo que pone el back en un viaje que el chofer inició sin que la oficina lo programara. */
+const UNDEFINED_PLACE = "A definir"
+export const UNDEFINED_ROUTE = `${UNDEFINED_PLACE} → ${UNDEFINED_PLACE}`

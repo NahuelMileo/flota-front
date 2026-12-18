@@ -11,7 +11,7 @@ import { TruckPlate } from "@/components/truck-plate"
 import { StatusPill } from "@/components/driver/photo"
 import { SubmissionDrawer, type DrawerRequest } from "@/components/driver/submission-drawer"
 import { fetchWithAuth } from "@/lib/api"
-import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime } from "@/lib/driver"
+import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, UNDEFINED_ROUTE, formatDateTime } from "@/lib/driver"
 import type { DriverPortal } from "@/types/driver"
 
 /*
@@ -54,6 +54,7 @@ export default function DriverPortalPage() {
 
   const trip = portal?.activeTrip ?? null
   const inProgress = trip?.status === "InProgress"
+  const route = trip && `${trip.origin} → ${trip.destination}`
 
   return (
     <main className="mx-auto max-w-md space-y-8 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -103,7 +104,7 @@ export default function DriverPortalPage() {
             {trip ? (
               <div>
                 <p className="text-lg font-medium break-words">
-                  {trip.origin} → {trip.destination}
+                  {route === UNDEFINED_ROUTE ? "Viaje en curso" : route}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {inProgress
@@ -156,7 +157,7 @@ export default function DriverPortalPage() {
                   </div>
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {formatDateTime(s.createdAtUtc)}
-                    {s.tripLabel && ` · ${s.tripLabel}`}
+                    {s.tripLabel && s.tripLabel !== UNDEFINED_ROUTE && ` · ${s.tripLabel}`}
                     {s.note && ` · ${s.note}`}
                   </p>
                   {s.status === "Discarded" && s.reviewNote && (
