@@ -20,7 +20,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Bot, Check, Copy, RefreshCw, Trash2, Users, Tag, Lock } from "lucide-react"
+import { Bot, Check, Copy, RefreshCw, Trash2, Users, Tag, Lock, Smartphone } from "lucide-react"
+import { WidgetSection } from "@/components/widget-section"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
 import type { ExpenseCategory } from "@/types/expense-category"
 
@@ -475,6 +476,7 @@ export default function ConfiguracionPage() {
     { id: "categorias", label: "Categorías", icon: Tag },
     { id: "seguridad", label: "Seguridad", icon: Lock },
     { id: "asistentes", label: "Asistentes IA", icon: Bot },
+    { id: "widget", label: "Widget", icon: Smartphone },
   ]
 
   return (
@@ -510,6 +512,7 @@ export default function ConfiguracionPage() {
           {activeSection === "categorias" && <CategoriesSection />}
           {activeSection === "seguridad" && <ChangePasswordSection />}
           {activeSection === "asistentes" && <AiConnectionsSection />}
+          {activeSection === "widget" && <WidgetSection />}
         </div>
       </div>
     </div>
