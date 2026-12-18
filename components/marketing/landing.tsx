@@ -215,6 +215,9 @@ function Header({
               ))}
             </div>
             <div style={{ justifySelf: "end", display: "flex", alignItems: "center", gap: 8 }}>
+              <a href="/login" className="kmbr-navlink" style={{ height: 40, fontSize: 14, fontWeight: 450 }}>
+                {c.nav.login}
+              </a>
               <a
                 href={waHref}
                 target="_blank"
@@ -251,26 +254,30 @@ function Header({
         ) : (
           <>
             <span />
-            <button
-              onClick={onToggleMenu}
-              aria-label={c.nav.openMenu}
-              aria-expanded={menuOpen}
-              style={{
-                justifySelf: "end",
-                width: 48,
-                height: 48,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 10,
-                border: "1px solid rgba(11,12,14,0.12)",
-                background: "transparent",
-                color: "#0B0C0E",
-                cursor: "pointer",
-              }}
-            >
-              <MenuIcon />
-            </button>
+            <div style={{ justifySelf: "end", display: "flex", alignItems: "center", gap: 8 }}>
+              <a href="/login" className="kmbr-navlink" style={{ height: 48, fontSize: 15, fontWeight: 500 }}>
+                {c.nav.login}
+              </a>
+              <button
+                onClick={onToggleMenu}
+                aria-label={c.nav.openMenu}
+                aria-expanded={menuOpen}
+                style={{
+                  width: 48,
+                  height: 48,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 10,
+                  border: "1px solid rgba(11,12,14,0.12)",
+                  background: "transparent",
+                  color: "#0B0C0E",
+                  cursor: "pointer",
+                }}
+              >
+                <MenuIcon />
+              </button>
+            </div>
           </>
         )}
       </nav>
