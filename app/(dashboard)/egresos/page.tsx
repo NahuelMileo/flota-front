@@ -27,6 +27,8 @@ import { useCurrency } from "@/context/currency-context";
 import AddExpenseForm from "./AddExpenseForm";
 import EditExpenseForm from "./EditExpenseForm";
 import { FilterSelect } from "@/components/filter-select";
+import { PendingReceipts } from "@/components/driver/receipt-queue";
+import { ReceiptDialog } from "@/components/driver/receipt-dialog";
 import { useRetained } from "@/hooks/use-retained";
 
 
@@ -40,6 +42,7 @@ export default function ExpensePage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const shownExpense = useRetained(editingExpense);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
 
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -165,9 +168,13 @@ export default function ExpensePage() {
   }, [total, previousMonthTotal]);
 
   // ================= CRUD =================
-  const handleAddExpense = (newExpenses: Expense[]) => {
+  const appendExpenses = (newExpenses: Expense[]) => {
     const visible = newExpenses.filter((e) => isInSelectedMonth(e.date, selectedDate));
     setExpenses((prev) => [...prev, ...visible]);
+  };
+
+  const handleAddExpense = (newExpenses: Expense[]) => {
+    appendExpenses(newExpenses);
     setIsAddDialogOpen(false);
   };
 
@@ -199,7 +206,8 @@ export default function ExpensePage() {
       getColumns(
         (expense) => setEditingExpense(expense),
         handleDeleteExpense,
-        displayCurrency
+        displayCurrency,
+        setReceiptId
       ),
     [handleDeleteExpense, displayCurrency]
   );
@@ -210,6 +218,9 @@ export default function ExpensePage() {
     // pb-20 en el celular: deja lugar al botón fijo de "Agregar egreso", que va encima de la
     // barra de navegación (el layout ya reserva el alto de la barra).
     <div className="p-4 pb-20 md:p-6 flex flex-col gap-4">
+      <PendingReceipts trucks={trucks} categories={categories} onCreated={appendExpenses} />
+      <ReceiptDialog submissionId={receiptId} onClose={() => setReceiptId(null)} />
+
       {/* FILTERS */}
       <div className="flex flex-wrap items-center gap-1">
         <FilterSelect

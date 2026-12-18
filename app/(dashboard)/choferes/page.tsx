@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { CameraIcon, CheckIcon, CopyIcon, InboxIcon, MessageSquareTextIcon, TruckIcon, UserPlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -72,7 +73,10 @@ function Inbox() {
     for (const r of rows ?? []) seen.set(r.truckId, r.truckLicensePlate)
     return [...seen].map(([value, label]) => ({ value, label }))
   }, [rows])
-  const visible = (rows ?? []).filter((r) => !truckId || r.truckId === truckId)
+  // Los comprobantes pendientes se cargan en Egresos; acá quedan los km de los viajes.
+  const isPendingReceipt = (r: DriverSubmission) => r.kind === "Receipt" && r.status === "Pending"
+  const pendingReceipts = (rows ?? []).filter(isPendingReceipt).length
+  const visible = (rows ?? []).filter((r) => (!truckId || r.truckId === truckId) && !isPendingReceipt(r))
   const open = rows?.find((r) => r.id === openId) ?? null
 
   return (
@@ -81,6 +85,16 @@ function Inbox() {
         <FilterSelect label="Estado" value={status} onChange={setStatus} options={STATUS_FILTER} allLabel="Todos" />
         <FilterSelect label="Camión" icon={TruckIcon} value={truckId} onChange={setTruckId} allLabel="Todos" options={trucks} />
       </div>
+
+      {pendingReceipts > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {pendingReceipts === 1 ? "Hay 1 comprobante por cargar" : `Hay ${pendingReceipts} comprobantes por cargar`} en{" "}
+          <Link href="/egresos" className="text-foreground underline underline-offset-4">
+            Egresos
+          </Link>
+          .
+        </p>
+      )}
 
       {rows === null ? (
         <div className="space-y-2" aria-busy="true" aria-label="Cargando">
@@ -91,7 +105,7 @@ function Inbox() {
         <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
           <InboxIcon aria-hidden className="size-4" />
           {status === "Pending"
-            ? "No hay nada para revisar. Lo que manden los choferes desde el portal aparece acá."
+            ? "No hay viajes para revisar. Los inicios y fines de viaje que manden los choferes aparecen acá."
             : "No hay envíos con este filtro."}
         </p>
       ) : (

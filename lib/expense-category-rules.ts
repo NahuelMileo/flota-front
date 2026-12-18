@@ -15,6 +15,13 @@ export function isTireShopCategory(name: string | null | undefined): boolean {
   return n.includes("borrach") || n.includes("gomeri");
 }
 
+// Los peajes no se imputan al viaje.
+export function isTollCategory(name: string | null | undefined): boolean {
+  if (!name) return false;
+  const n = normalizeText(name);
+  return n.includes("pedagi") || n.includes("peaje");
+}
+
 // Categorías que piden km opcionales (además de combustible): actualizan el odómetro
 // y los avisos de mantenimiento.
 export function asksForOptionalKilometers(name: string | null | undefined): boolean {

@@ -1,7 +1,7 @@
 "use client";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, ReceiptTextIcon, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -35,12 +35,15 @@ export type Expense = {
   maintenanceId?: string | null;
   // Presente cuando el egreso es el salario del chofer generado desde un ingreso.
   incomeId?: string | null;
+  // Comprobante del chofer del que salió: permite volver a ver la foto.
+  driverSubmissionId?: string | null;
 };
 
 export function getColumns(
   onEdit: (expense: Expense) => void,
   onDelete: (expense: Expense, alsoDeleteIncome: boolean) => Promise<void>,
   displayCurrency: DisplayCurrency = "BRL",
+  onViewReceipt?: (submissionId: string) => void,
 ): ColumnDef<Expense>[] {
   return [
     {
@@ -120,6 +123,11 @@ export function getColumns(
         const expense = row.original;
         return (
           <div key={expense.id} className="flex gap-2 justify-end">
+            {expense.driverSubmissionId && onViewReceipt && (
+              <Button variant="ghost" size="icon" aria-label="Ver comprobante" onClick={() => onViewReceipt(expense.driverSubmissionId!)}>
+                <ReceiptTextIcon className="h-4 w-4" />
+              </Button>
+            )}
             <Button variant="ghost" size="icon" aria-label="Editar egreso" onClick={() => onEdit(expense)}>
               <Pencil className="h-4 w-4" />
             </Button>

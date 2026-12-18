@@ -142,6 +142,30 @@ export default function DriverPortalPage() {
         </>
       )}
 
+      {portal && portal.pastTrips.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="border-b pb-2 font-semibold">Mis viajes</h2>
+          <ul className="divide-y">
+            {portal.pastTrips.map((t) => {
+              const label = `${t.origin} → ${t.destination}`
+              return (
+                <li key={t.id} className="space-y-0.5 py-3">
+                  <p className="text-sm font-medium break-words">
+                    {label === UNDEFINED_ROUTE ? "Viaje sin ruta cargada" : label}
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {format(parseISO(t.departureDate), "d MMM yyyy", { locale: es })}
+                    {t.arrivalDate &&
+                      t.arrivalDate !== t.departureDate &&
+                      ` al ${format(parseISO(t.arrivalDate), "d MMM yyyy", { locale: es })}`}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       {portal && (
         <section className="space-y-3">
           <h2 className="border-b pb-2 font-semibold">Mis envíos</h2>

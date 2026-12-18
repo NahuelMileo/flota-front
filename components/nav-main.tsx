@@ -7,6 +7,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -17,6 +18,8 @@ export type NavItem = {
   title: string
   url: string
   icon?: React.ReactNode
+  /** Pendientes: se muestra al lado del nombre si es mayor a 0. */
+  badge?: number
 }
 
 export type NavGroup = {
@@ -72,6 +75,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                       {item.icon}
                       <span>{item.title}</span>
                     </SidebarMenuButton>
+                    {!!item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                   </SidebarMenuItem>
                 )
               })}

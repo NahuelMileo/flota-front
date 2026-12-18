@@ -18,6 +18,7 @@ export type DriverTrip = {
   destination: string
   /** yyyy-MM-dd */
   departureDate: string
+  arrivalDate: string | null
   status: TripStatus
 }
 
@@ -35,6 +36,7 @@ export type DriverPortal = {
   username: string
   truck: DriverTruck | null
   activeTrip: DriverTrip | null
+  pastTrips: DriverTrip[]
   submissions: DriverSubmissionSummary[]
 }
 
@@ -57,7 +59,8 @@ export type DriverSubmission = {
   confirmedKm: number | null
   note: string | null
   reviewNote: string | null
-  expenseId: string | null
+  /** Egresos cargados desde este comprobante. */
+  expenseCount: number
   reviewedAtUtc: string | null
   photos: { id: string; kind: DriverPhotoKind }[]
 }

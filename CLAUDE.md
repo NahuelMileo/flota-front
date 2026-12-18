@@ -212,13 +212,15 @@ El panel se usa mucho desde el teléfono (cargar egresos, mirar el mes). Reglas 
 
 ## Portal del chofer (`/portal`) y Choferes (`/choferes`)
 
-- `/portal` vive fuera de `(dashboard)`: sin sidebar ni filtros, pensado para el celular. Tres acciones (iniciar viaje, terminar viaje, subir comprobante) en un `Sheet` de abajo (no `Drawer`: vaul se ve trabado en iOS), y la lista "Mis envíos" con el motivo si la oficina descartó algo. No muestra montos ni otros camiones.
+- `/portal` vive fuera de `(dashboard)`: sin sidebar ni filtros, pensado para el celular. Tres acciones (iniciar viaje, terminar viaje, subir comprobante) en un `Sheet` de abajo (no `Drawer`: vaul se ve trabado en iOS), "Mis viajes" (los que inició o terminó él, sin montos) y "Mis envíos" con el motivo si la oficina descartó algo. No muestra montos ni otros camiones.
 - Iniciar viaje: si la oficina dejó un viaje programado para el camión, se inicia ese; si no, se crea uno con origen y destino "A definir" que completa la oficina. Al iniciar solo se pide la foto, sin km ni comentario. La foto del tablero es obligatoria para iniciar y terminar; en un comprobante es opcional.
 - Los km que escribe el chofer son orientativos: los que cuentan los carga la oficina en `/choferes` mirando la foto ("Confirmar km"), y avisa si no cierran con la última lectura del camión.
 - Fotos: `PhotoInput` (`components/driver/photo.tsx`) abre la cámara trasera (`capture="environment"`) o la galería y comprime a 1600 px JPEG (`compressImage` en `lib/driver.ts`). Se suben como `FormData`: `fetchWithAuth` no pone `Content-Type` cuando el body es `FormData`.
 - Las fotos de la bandeja son `<img src>` directo a `/api/driver-submissions/{id}/photos/{photoId}` (la cookie viaja porque es el mismo sitio).
-- `/choferes` tiene dos pestañas. Bandeja: pendientes, confirmados y descartados, con `ReviewSheet`. Choferes: invitar con un código de 24 h que ya trae el camión, y cambiar el camión de cada chofer. Solo el dueño gestiona choferes (si no, se ve un aviso).
-- Un comprobante todavía no crea el egreso solo: se carga en Egresos y se marca como revisado. Pendiente: armar el egreso desde la bandeja.
+- `/choferes` tiene dos pestañas. Bandeja: inicios y fines de viaje pendientes, y todo lo confirmado o descartado, con `ReviewSheet`. Choferes: invitar con un código de 24 h que ya trae el camión, y cambiar el camión de cada chofer. Solo el dueño gestiona choferes (si no, se ve un aviso).
+- Los comprobantes se cargan en **`/egresos`**, en cadena: aviso "N comprobantes por cargar" (de todos los meses, sin el filtro de mes) → `PendingReceipts` (`components/driver/receipt-queue.tsx`). A la izquierda la pila de fotos (`receipt-stack.tsx`: 3 visibles, la de arriba es la actual), a la derecha `AddExpenseForm` con la prop `receipt`, que guarda uno o varios egresos en un solo pedido. "Dejar para después" la manda al final. Los peajes no se imputan al viaje (`isTollCategory`).
+- La cantidad pendiente sale de un solo estado, `lib/pending-receipts.ts`: aviso, sidebar y barra del celular.
+- Descartar no borra la foto (el chofer suele tirar el papel): se recupera desde `/choferes` → Descartados → "Volver a pendientes". Cada egreso con `driverSubmissionId` tiene un botón para ver su comprobante.
 - El prototipo (`/chofer`, `/bandeja`, `lib/driver-prototype-store.ts`) sigue en su lugar y no se usa desde acá. Se reusaron la foto y la revisión.
 
 ## Movimiento

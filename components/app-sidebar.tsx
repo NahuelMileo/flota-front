@@ -23,7 +23,9 @@ import {
   IdCardIcon,
 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
+import { usePendingReceipts } from "@/lib/pending-receipts";
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pendingReceipts = usePendingReceipts();
   const [userInfo, setUserInfo] = useState({
     username: "",
     email: "",
@@ -65,7 +67,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         items: [
           { title: "Cuentas a Recibir", url: "/cuentas-a-recibir", icon: <HandCoins /> },
           { title: "Ingresos", url: "/ingresos", icon: <DollarSign /> },
-          { title: "Egresos", url: "/egresos", icon: <BanknoteArrowDown /> },
+          { title: "Egresos", url: "/egresos", icon: <BanknoteArrowDown />, badge: pendingReceipts?.length },
           { title: "Costos fijos", url: "/costos", icon: <ReceiptIcon /> },
         ],
       },

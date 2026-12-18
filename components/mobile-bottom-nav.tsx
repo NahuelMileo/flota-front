@@ -10,6 +10,7 @@ import {
   TruckIcon,
 } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
+import { usePendingReceipts } from "@/lib/pending-receipts"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
@@ -28,6 +29,7 @@ const ITEMS = [
 export function MobileBottomNav() {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
+  const pendingReceipts = usePendingReceipts()?.length ?? 0
 
   const isActive = (url: string) => pathname === url || pathname.startsWith(`${url}/`)
   const activeInBar = ITEMS.some((item) => isActive(item.url))
@@ -54,7 +56,15 @@ export function MobileBottomNav() {
                 aria-current={active ? "page" : undefined}
                 className={itemClass(active)}
               >
-                <Icon aria-hidden className={cn("size-5", active && "stroke-[2.25]")} />
+                <span className="relative">
+                  <Icon aria-hidden className={cn("size-5", active && "stroke-[2.25]")} />
+                  {item.url === "/egresos" && pendingReceipts > 0 && (
+                    <span className="absolute -top-1 left-3.5 min-w-4 rounded-full bg-foreground px-1 text-center text-[10px] leading-4 text-background tabular-nums">
+                      {pendingReceipts}
+                      <span className="sr-only"> comprobantes por cargar</span>
+                    </span>
+                  )}
+                </span>
                 <span className="truncate">{item.title}</span>
               </Link>
             </li>

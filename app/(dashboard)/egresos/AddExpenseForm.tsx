@@ -24,7 +24,19 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Expense } from "./columns";
-import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules";
+import { refreshPendingReceipts } from "@/lib/pending-receipts";
+import { asksForOptionalKilometers, isFuelCategory, isTollCategory } from "@/lib/expense-category-rules";
+
+/** Comprobante de un chofer: camión y viaje vienen dados y todo se guarda en un solo pedido. */
+export type ReceiptContext = {
+  submissionId: string;
+  createdAtUtc: string;
+  kilometers: number | null;
+  truckId: string;
+  truckLicensePlate: string;
+  tripLabel: string | null;
+  isLast: boolean;
+};
 
 type ActiveTrip = { id: string; origin: string; destination: string };
 
@@ -96,6 +108,7 @@ export default function AddExpenseForm({
   categories,
   tripId,
   defaultTruckId,
+  receipt,
   onSuccess,
   onInstallmentsCreated,
 }: {
@@ -103,12 +116,14 @@ export default function AddExpenseForm({
   categories: ExpenseCategory[];
   tripId?: string;
   defaultTruckId?: string;
+  receipt?: ReceiptContext;
   onSuccess: (expenses: Expense[]) => void;
   // Habilita el pago en cuotas; se llama tras crear el plan (la respuesta no es un
   // expense, así que el padre debe refetchear el listado)
   onInstallmentsCreated?: () => void;
 }) {
-  const today = new Date();
+  // En un comprobante, el día en que el chofer mandó la foto.
+  const today = receipt ? new Date(receipt.createdAtUtc) : new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
   const activeTripRequestId = useRef(0);
@@ -149,8 +164,8 @@ export default function AddExpenseForm({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
       date: todayIso,
-      truckId: defaultTruckId ?? null,
-      kilometers: null,
+      truckId: receipt?.truckId ?? defaultTruckId ?? null,
+      kilometers: receipt?.kilometers || null,
       installments: 1,
       items: [emptyItem()],
     },
@@ -179,6 +194,34 @@ export default function AddExpenseForm({
 
   async function onSubmit(data: ExpenseFormValues) {
     try {
+      if (receipt) {
+        const res = await fetchWithAuth(`/api/driver-submissions/${receipt.submissionId}/expenses`, {
+          method: "POST",
+          body: JSON.stringify({
+            date: data.date,
+            km: data.kilometers,
+            items: data.items.map((item) => ({
+              value: item.value,
+              currency: item.currency,
+              expenseCategoryId: item.expenseCategoryId,
+              name: item.name || null,
+              liters: item.liters,
+              assignToTrip: !isTollCategory(categories.find((c) => c.id === item.expenseCategoryId)?.name),
+            })),
+          }),
+        });
+        if (!res.ok) {
+          const e = await res.json().catch(() => ({}));
+          if (res.status === 409 || e.message === "Submission was already reviewed.") {
+            refreshPendingReceipts();
+            throw new Error("Otra persona ya revisó este comprobante.");
+          }
+          throw new Error(e.message || e.title || "Error al guardar los egresos");
+        }
+        onSuccess(await res.json());
+        return;
+      }
+
       const effectiveTripId = tripId ?? activeTrip?.id ?? undefined;
 
       if (onInstallmentsCreated && data.installments > 1) {
@@ -252,12 +295,12 @@ export default function AddExpenseForm({
           <FieldError errors={[errors.date]} />
         </Field>
 
-        {defaultTruckId ? (
+        {defaultTruckId || receipt ? (
           <Field className="min-w-0">
             <Label>Camión</Label>
             <Input
               disabled
-              value={trucks.find((t) => t.id === defaultTruckId)?.licensePlate || ""}
+              value={receipt?.truckLicensePlate ?? trucks.find((t) => t.id === defaultTruckId)?.licensePlate ?? ""}
               className="bg-muted cursor-not-allowed"
             />
           </Field>
@@ -319,6 +362,13 @@ export default function AddExpenseForm({
               </p>
             )}
             <FieldError errors={[errors.installments]} />
+          </Field>
+        )}
+
+        {receipt?.tripLabel && (
+          <Field>
+            <Label>Viaje</Label>
+            <Input disabled value={receipt.tripLabel} className="bg-muted cursor-not-allowed" />
           </Field>
         )}
 
@@ -462,7 +512,7 @@ export default function AddExpenseForm({
         })}
       </div>
 
-      {(hasAnyFuel || hasAnyOptionalKm) && !isInstallmentPlan && (
+      {(hasAnyFuel || hasAnyOptionalKm || receipt) && !isInstallmentPlan && (
         <Field className="mt-3">
           <Label>Kilómetros</Label>
           <Input
@@ -487,17 +537,19 @@ export default function AddExpenseForm({
           className="mt-3 w-full"
           onClick={() => append(emptyItem())}
         >
-          + Agregar otro gasto
+          {receipt ? "+ Otro gasto de este comprobante" : "+ Agregar otro gasto"}
         </Button>
       )}
 
       <SheetFormActions submitLabel={
-          isInstallmentPlan
+          receipt
+            ? receipt.isLast ? "Guardar y terminar" : "Guardar y seguir"
+            : isInstallmentPlan
             ? "Crear plan de cuotas"
             : fields.length > 1
               ? `Guardar ${fields.length} egresos`
               : "Agregar egreso"
-        } isSubmitting={isSubmitting} />
+        } isSubmitting={isSubmitting} className={receipt && "md:mx-0 md:px-0"} />
     </form>
   );
 }

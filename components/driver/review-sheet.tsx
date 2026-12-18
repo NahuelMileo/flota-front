@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { AlertTriangleIcon, ExternalLinkIcon } from "lucide-react"
+import { AlertTriangleIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,6 +13,7 @@ import { TruckPlate } from "@/components/truck-plate"
 import { PhotoView, StatusPill } from "@/components/driver/photo"
 import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, formatKm, submissionPhotoUrl } from "@/lib/driver"
+import { refreshPendingReceipts } from "@/lib/pending-receipts"
 import { useRetained } from "@/hooks/use-retained"
 import type { DriverSubmission } from "@/types/driver"
 
@@ -69,6 +70,7 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
       })
       if (!res.ok) throw new Error(await errorMessage(res, "No se pudo guardar"))
       toast.success(success)
+      if (!isTrip) refreshPendingReceipts()
       onDone()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar")
@@ -145,7 +147,19 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
             <div className="space-y-1 text-sm">
               {s.confirmedKm != null && <p>Km confirmados: <span className="font-medium tabular-nums">{formatKm(s.confirmedKm)}</span></p>}
               {s.reviewNote && <p className="text-muted-foreground">{s.reviewNote}</p>}
+              {s.expenseCount > 0 && <p>{s.expenseCount === 1 ? "1 egreso cargado" : `${s.expenseCount} egresos cargados`}</p>}
               {s.reviewedAtUtc && <p className="text-xs text-muted-foreground">Revisado el {formatDateTime(s.reviewedAtUtc)}</p>}
+              {/* El chofer suele tirar el papel: lo descartado por error tiene que poder volver. */}
+              {(s.status === "Discarded" || (!isTrip && s.expenseCount === 0)) && (
+                <Button
+                  variant="outline"
+                  className="mt-3"
+                  disabled={busy}
+                  onClick={() => post("reopen", {}, isTrip ? "Volvió a pendientes" : "Volvió a Egresos, para cargar")}
+                >
+                  Volver a pendientes
+                </Button>
+              )}
             </div>
           ) : discarding ? (
             <div className="space-y-3">
@@ -175,43 +189,31 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
             </div>
           ) : (
             <div className="space-y-4">
-              {isTrip ? (
-                <div className="space-y-2">
-                  <Label htmlFor="confirm-km">Km leídos en la foto *</Label>
-                  <Input
-                    id="confirm-km"
-                    inputMode="numeric"
-                    value={km}
-                    onChange={(e) => setKm(e.target.value)}
-                    placeholder="Ej: 412350"
-                  />
-                  {kmLooksWrong && (
-                    <p className="flex items-start gap-1.5 text-xs text-warning">
-                      <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                      No cierra con la última lectura ({formatKm(s.truckCurrentKm)}). Revisá que no falte un dígito.
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    Se cargan como km {s.kind === "TripStart" ? "iniciales" : "finales"} del viaje y actualizan el camión.
+              <div className="space-y-2">
+                <Label htmlFor="confirm-km">Km leídos en la foto *</Label>
+                <Input
+                  id="confirm-km"
+                  inputMode="numeric"
+                  value={km}
+                  onChange={(e) => setKm(e.target.value)}
+                  placeholder="Ej: 412350"
+                />
+                {kmLooksWrong && (
+                  <p className="flex items-start gap-1.5 text-xs text-warning">
+                    <AlertTriangleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    No cierra con la última lectura ({formatKm(s.truckCurrentKm)}). Revisá que no falte un dígito.
                   </p>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Cargá el egreso con los datos del comprobante y marcalo como revisado.{" "}
-                  <Link href="/egresos" target="_blank" className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline">
-                    Abrir egresos
-                    <ExternalLinkIcon aria-hidden className="size-3" />
-                  </Link>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Se cargan como km {s.kind === "TripStart" ? "iniciales" : "finales"} del viaje y actualizan el camión.
                 </p>
-              )}
+              </div>
               <Button
                 className="w-full"
-                disabled={busy || (isTrip && (kmValue == null || !Number.isFinite(kmValue)))}
-                onClick={() =>
-                  post("confirm", isTrip ? { km: kmValue } : {}, isTrip ? "Km cargados en el viaje" : "Comprobante revisado")
-                }
+                disabled={busy || kmValue == null || !Number.isFinite(kmValue)}
+                onClick={() => post("confirm", { km: kmValue }, "Km cargados en el viaje")}
               >
-                {isTrip ? "Confirmar km" : "Marcar como revisado"}
+                Confirmar km
               </Button>
               <Button variant="ghost" className="w-full text-danger" onClick={() => setDiscarding(true)}>
                 Descartar y avisarle al chofer
