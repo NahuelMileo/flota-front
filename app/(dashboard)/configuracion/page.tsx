@@ -20,8 +20,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { BellRing, Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, X } from "lucide-react"
+import { BellRing, Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, Smartphone, X } from "lucide-react"
 import { PushSettingsSection } from "@/components/notifications/push-settings"
+import { WidgetSection } from "@/components/widget-section"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
 import type { ExpenseCategory } from "@/types/expense-category"
 import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules"
@@ -635,6 +636,7 @@ export default function ConfiguracionPage() {
     { id: "avisos", label: "Avisos", icon: BellRing },
     { id: "seguridad", label: "Seguridad", icon: Lock },
     { id: "asistentes", label: "Asistentes IA", icon: Bot },
+    { id: "widget", label: "Widget", icon: Smartphone },
   ]
 
   return (
@@ -678,6 +680,7 @@ export default function ConfiguracionPage() {
           {activeSection === "avisos" && <PushSettingsSection />}
           {activeSection === "seguridad" && <ChangePasswordSection />}
           {activeSection === "asistentes" && <AiConnectionsSection />}
+          {activeSection === "widget" && <WidgetSection />}
         </div>
       </div>
     </div>
