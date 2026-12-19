@@ -1,10 +1,34 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import { HomeRedirect } from "@/components/home-redirect"
 
 export const metadata: Metadata = {
   title: "Kilometría",
-  description: "Gestión para empresas de transporte de carga en Uruguay y Brasil.",
+  description: "Gestão para transportadoras de carga.",
 }
+
+// Sin sesión, siempre a la landing en portugués (/uy sigue existiendo, entrando directo). Quien ya
+// usa la app entra derecho al panel (que a su vez manda al login si la sesión venció, o al portal
+// si es chofer). La sesión se sabe por localStorage: por eso es un script y no un redirect del
+// servidor, y no un useEffect para que no se vea la pantalla vacía.
+const REDIRECT = `var h="/br"+location.search+location.hash;try{if(localStorage.getItem("isAuthenticated"))h="/dashboard"}catch(e){}location.replace(h)`
+
+export default function HomePage() {
+  return (
+    <main className="min-h-svh bg-[#FAFAF8]">
+      <script dangerouslySetInnerHTML={{ __html: REDIRECT }} />
+      <HomeRedirect />
+      <noscript>
+        <meta httpEquiv="refresh" content="0;url=/br" />
+        <a href="/br">Kilometría</a>
+      </noscript>
+    </main>
+  )
+}
+
+/*
+  Selector de país, desactivado por ahora: el foco es Brasil. Para volver a usarlo, descomentar,
+  exportarlo como la página, importar Link de "next/link" y dejar en el script solo el salto al
+  panel de quien tiene sesión.
 
 // Banderas en SVG: los emojis de bandera no se ven en Windows (muestran "UY"/"BR").
 function UruguayFlag() {
@@ -42,14 +66,9 @@ const COUNTRIES = [
   { href: "/br", label: "Brasil", hint: "Em português", Flag: BrazilFlag },
 ]
 
-// Quien ya usa la app entra derecho al panel (que a su vez manda al login si la sesión venció, o
-// al portal si es chofer). Script y no useEffect para que no se llegue a ver el selector.
-const SKIP_IF_LOGGED_IN = `try{if(localStorage.getItem("isAuthenticated"))location.replace("/dashboard")}catch(e){}`
-
-export default function CountryPicker() {
+function CountryPicker() {
   return (
     <main className="relative flex min-h-svh flex-col items-center justify-center gap-10 bg-[#FAFAF8] px-4 py-16 text-[#0B0C0E]">
-      <script dangerouslySetInnerHTML={{ __html: SKIP_IF_LOGGED_IN }} />
       <Link
         href="/login"
         className="absolute top-4 right-4 flex h-11 items-center rounded-lg border border-black/10 bg-white px-4 font-medium transition-colors hover:border-[#13865A] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#13865A]"
@@ -79,3 +98,4 @@ export default function CountryPicker() {
     </main>
   )
 }
+*/
