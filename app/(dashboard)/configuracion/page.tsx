@@ -97,7 +97,7 @@ function InviteCodeSection() {
       </h2>
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Generá un código para que un nuevo usuario se una a tu empresa con acceso de oficina. Vale 5 minutos y se usa una sola vez. Para sumar un chofer, usá el código de{" "}
+          Generá un código para que un nuevo usuario se una a tu empresa como administrador: ve todo el panel y puede cambiar el equipo. Vale 5 minutos y se usa una sola vez. Para sumar un chofer, usá el código de{" "}
           <Link href="/choferes" className="underline underline-offset-4">
             Choferes
           </Link>

@@ -16,11 +16,11 @@ import type { Truck } from "@/types/truck"
 
 const ACCESS: Record<TeamAccess, { label: string; description: string }> = {
   Admin: { label: "Administrador", description: "Usa todo el panel, invita gente y cambia los roles." },
-  Office: { label: "Oficina", description: "Usa todo el panel, pero no cambia el equipo." },
-  DriverOnly: { label: "Solo chofer", description: "Solo ve el portal del chofer: ni montos ni otros camiones." },
+  Office: { label: "Sin rol", description: "Hoy usa el panel sin cambiar el equipo. Elegí si es administrador o chofer." },
+  DriverOnly: { label: "Chofer", description: "Solo ve el portal del chofer: ni montos ni otros camiones." },
 }
 
-const ACCESS_ITEMS = (Object.keys(ACCESS) as TeamAccess[]).map((value) => ({ value, label: ACCESS[value].label }))
+const ACCESS_ITEMS = (["Admin", "DriverOnly"] as const).map((value) => ({ value, label: ACCESS[value].label }))
 
 const NO_TRUCK = "none"
 
@@ -137,6 +137,7 @@ function EditMember({
   const [access, setAccess] = useState<TeamAccess>(member.access)
   const [truckId, setTruckId] = useState<string | null>(member.truckId)
   const [missingTruck, setMissingTruck] = useState(false)
+  const [missingAccess, setMissingAccess] = useState(false)
   const [busy, setBusy] = useState(false)
   const driverOnly = access === "DriverOnly"
   const truckItems = [
@@ -146,6 +147,10 @@ function EditMember({
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    if (access === "Office") {
+      setMissingAccess(true)
+      return
+    }
     if (driverOnly && !truckId) {
       setMissingTruck(true)
       return
@@ -174,15 +179,19 @@ function EditMember({
       </DialogHeader>
 
       <div className="space-y-2">
-        <Label htmlFor="member-access">Acceso</Label>
+        <Label htmlFor="member-access">Rol</Label>
         <Select
           items={ACCESS_ITEMS}
-          value={access}
+          value={access === "Office" ? null : access}
           disabled={member.isMe}
-          onValueChange={(v) => v && setAccess(v as TeamAccess)}
+          onValueChange={(v) => {
+            if (!v) return
+            setAccess(v as TeamAccess)
+            setMissingAccess(false)
+          }}
         >
-          <SelectTrigger id="member-access" className="w-full">
-            <SelectValue />
+          <SelectTrigger id="member-access" className="w-full" aria-invalid={missingAccess || undefined}>
+            <SelectValue placeholder="Elegir rol" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -194,8 +203,8 @@ function EditMember({
             </SelectGroup>
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">
-          {member.isMe ? "Tu propio acceso lo tiene que cambiar otro administrador." : ACCESS[access].description}
+        <p className={missingAccess ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {member.isMe ? "Tu propio rol lo tiene que cambiar otro administrador." : ACCESS[access].description}
         </p>
       </div>
 
