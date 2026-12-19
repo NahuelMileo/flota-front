@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { Income } from "@/app/(dashboard)/ingresos/columns";
 import { formatCurrency, DisplayCurrency } from "@/lib/format";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { getDisplayValue } from "@/lib/currency";
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
 };
 
 export function IncomeByTruckChart({ incomes, displayCurrency }: Props) {
+  // Recharts redibuja cada cuadro con JavaScript y en el celular traba la entrada a la pantalla.
+  const isMobile = useIsMobile()
   const data = Object.entries(
     incomes.reduce((acc, i) => {
       const label = i.truckLicensePlate ?? "Empresa";
@@ -60,6 +63,7 @@ export function IncomeByTruckChart({ incomes, displayCurrency }: Props) {
               dataKey="total"
               fill="var(--success)"
               radius={[4, 4, 0, 0]}
+              isAnimationActive={!isMobile}
               animationDuration={450}
               animationEasing="ease-out"
             />

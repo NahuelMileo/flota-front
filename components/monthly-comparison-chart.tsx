@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts"
 import { formatCurrency } from "@/lib/format"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useCurrency } from "@/context/currency-context"
 
 type MonthlyData = {
@@ -25,6 +26,8 @@ type Props = {
 
 
 export function MonthlyComparisonChart({ data }: Props) {
+  // Recharts redibuja cada cuadro con JavaScript y en el celular traba la entrada a la pantalla.
+  const isMobile = useIsMobile()
   const { displayCurrency } = useCurrency()
   const isEmpty = data.every(d => d.ingresos === 0 && d.egresos === 0)
 
@@ -47,6 +50,7 @@ export function MonthlyComparisonChart({ data }: Props) {
                 dataKey="ingresos"
                 fill="var(--success)"
                 radius={[4, 4, 0, 0]}
+                isAnimationActive={!isMobile}
                 animationDuration={450}
                 animationEasing="ease-out"
               />
@@ -56,6 +60,7 @@ export function MonthlyComparisonChart({ data }: Props) {
                 dataKey="egresos"
                 fill="var(--danger)"
                 radius={[4, 4, 0, 0]}
+                isAnimationActive={!isMobile}
                 animationDuration={450}
                 animationBegin={80}
                 animationEasing="ease-out"

@@ -28,8 +28,11 @@ export function useAnimatedValue(value: number, duration = 420): number {
     fromRef.current = value
     currentRef.current = value
 
+    // Desde 0 son los datos que recién llegan, no un cambio: contar ahí redibuja toda la
+    // pantalla en cada cuadro justo mientras está entrando.
     const skip =
       from === value ||
+      from === 0 ||
       !Number.isFinite(from) ||
       !Number.isFinite(value) ||
       prefersReducedMotion()

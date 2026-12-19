@@ -57,6 +57,11 @@
 
   /* Una sola curva para todo el producto: sale rápido y frena largo. */
   --ease-emphasis: cubic-bezier(0.2, 0, 0, 1);
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Las de tw-animate-css, con keyframes propios que solo mueven transform y opacity. */
+  --animate-in: fv-enter var(--tw-duration, 150ms) var(--tw-ease, ease);
+  --animate-out: fv-exit var(--tw-duration, 150ms) var(--tw-ease, ease);
 }
 
 :root {
@@ -113,6 +118,10 @@
   --dur-fast: 120ms;   /* hover, press, foco: tiene que sentirse instantáneo */
   --dur-base: 200ms;   /* entradas, salidas, cambios de color y de layout */
   --dur-figure: 420ms; /* sólo cifras contando y barras creciendo */
+  /* Paneles que cruzan la pantalla. En el celular recorren ~800px: en 200ms eran saltos de
+     268px por cuadro, que se ven entrecortados aunque no se pierda ninguno. */
+  --dur-panel: 420ms;
+  --dur-panel-out: 320ms;
 }
 
 .dark {
@@ -261,6 +270,19 @@
   filter: blur(110px);
   pointer-events: none;
   z-index: 0;
+}
+
+/* En el celular las mismas luces van como degradado: un blur de 100px es caro de pintar. */
+@media (max-width: 767px) {
+  .dark [data-slot="sidebar-inset"]::before {
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.06), transparent);
+    filter: none;
+  }
+
+  .dark [data-slot="sidebar-inset"]::after {
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.035), transparent);
+    filter: none;
+  }
 }
 
 .dark [data-slot="sidebar-inset"] > * {
@@ -531,6 +553,14 @@ html:not(.dark) [data-slot="table"] [data-slot="button"] {
    que algo cambió y decir qué elemento respondió al click.
    ========================================================================== */
 
+/* En escritorio el panel recorre mucho menos y tiene que responder más rápido. */
+@media (min-width: 768px) {
+  :root {
+    --dur-panel: 280ms;
+    --dur-panel-out: 200ms;
+  }
+}
+
 /*
   Entrada de contenido que reemplaza un skeleton. El skeleton y el contenido
   ocupan el mismo alto, así que esto tapa el corte seco sin mover el layout.
@@ -544,6 +574,26 @@ html:not(.dark) [data-slot="table"] [data-slot="button"] {
 
 .fv-rise {
   animation: fv-rise var(--dur-base) var(--ease-emphasis) both;
+}
+
+/*
+  Reemplazan a los de tw-animate-css (ver --animate-in), que también animan `filter: blur()`. No se usa en ningún lado,
+  pero alcanza para que Safari no trate la animación como un movimiento puro.
+*/
+@keyframes fv-enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
+      scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), 1);
+  }
+}
+
+@keyframes fv-exit {
+  to {
+    opacity: var(--tw-exit-opacity, 1);
+    transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0)
+      scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), 1);
+  }
 }
 
 /*
