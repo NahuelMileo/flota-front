@@ -6,10 +6,13 @@ import { toast } from "sonner"
 import { useDateFilter } from "@/context/date-filter-context"
 import { useCurrency } from "@/context/currency-context"
 import { MonthBalance } from "@/components/month-balance"
+import { MonthProjection } from "@/components/month-projection"
+import { AnimatedCurrency } from "@/components/animated-figure"
 import { MonthlyComparisonChart } from "@/components/monthly-comparison-chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Refreshing } from "@/components/refreshing"
 import { UpcomingDueDates } from "@/components/due-dates/upcoming-due-dates"
+import type { Money, MonthOutlook } from "@/types/dashboard"
 
 type MonthlyTotal = {
   month: number
@@ -26,6 +29,8 @@ type DashboardSummary = {
   currentMonth: MonthlyTotal
   previousMonth: MonthlyTotal
   last6Months: MonthlyTotal[]
+  /** Null en un mes ya terminado. */
+  outlook?: MonthOutlook | null
 }
 
 export default function DashboardPage() {
@@ -70,7 +75,12 @@ export default function DashboardPage() {
   }, [displayCurrency])
 
   const totalIncome = summary ? pickIncome(summary.currentMonth) : 0
-  const totalExpense = summary ? pickExpense(summary.currentMonth) : 0
+  const outlook = summary?.outlook ?? null
+  const money = (m: Money) => (displayCurrency === "USD" ? m.usd : displayCurrency === "UYU" ? m.uyu : m.brl)
+  const fullExpense = summary ? pickExpense(summary.currentMonth) : 0
+  // En el mes en curso los costos fijos cuentan por día: enteros desde el día 1, todo mes
+  // arrancaba en pérdida.
+  const totalExpense = outlook ? money(outlook.expensesToDate) : fullExpense
   const prevMonthIncome = summary ? pickIncome(summary.previousMonth) : 0
   const prevMonthExpense = summary ? pickExpense(summary.previousMonth) : 0
 
@@ -86,11 +96,11 @@ export default function DashboardPage() {
 
   const monthlyData = useMemo(() => {
     if (!summary) return []
-    return summary.last6Months.map((m) => {
+    return summary.last6Months.map((m, i, all) => {
       const label = new Date(m.year, m.month - 1, 1).toLocaleDateString("es-UY", { month: "short", year: "2-digit" })
-      return { month: label, ingresos: pickIncome(m), egresos: pickExpense(m) }
+      return { month: label, ingresos: pickIncome(m), egresos: i === all.length - 1 ? totalExpense : pickExpense(m) }
     })
-  }, [summary, pickIncome, pickExpense])
+  }, [summary, pickIncome, pickExpense, totalExpense])
 
   // Skeletons sólo mientras no hay nada que mostrar. Al cambiar de mes ya hay datos en
   // pantalla: se apagan un momento y las cifras cuentan hasta el valor nuevo, en vez de
@@ -117,7 +127,28 @@ export default function DashboardPage() {
             expense={totalExpense}
             incomeVariation={incomeVariation}
             expenseVariation={expenseVariation}
-          />
+          >
+            {outlook && outlook.daysElapsed > 0 && money(outlook.fixedCosts) > 0 && (
+              <div className="flex flex-wrap items-center gap-x-1.5">
+                <dt className="text-muted-foreground">Costos fijos al día {outlook.daysElapsed}</dt>
+                <dd className="font-medium tabular-nums">
+                  <AnimatedCurrency value={money(outlook.fixedCostsToDate)} />
+                  <span className="font-normal text-muted-foreground">
+                    {" "}de <AnimatedCurrency value={money(outlook.fixedCosts)} />
+                  </span>
+                </dd>
+              </div>
+            )}
+          </MonthBalance>
+          {outlook && (
+            <MonthProjection
+              balance={totalIncome - fullExpense + money(outlook.pendingCollections)}
+              pendingCollections={money(outlook.pendingCollections)}
+              pendingCount={outlook.pendingCollectionsCount}
+              undatedCount={outlook.undatedCollectionsCount}
+              remainingFixedCosts={money(outlook.fixedCosts) - money(outlook.fixedCostsToDate)}
+            />
+          )}
           <MonthlyComparisonChart data={monthlyData} />
         </Refreshing>
       )}

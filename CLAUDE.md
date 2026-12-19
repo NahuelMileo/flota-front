@@ -48,6 +48,8 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 ## Dashboard (`/dashboard`)
 
 - Balance del mes con `MonthBalance` (utilidad, margen, barra y composición ingresos/egresos con variación % vs mes anterior) — sin cards
+- **Mes en curso:** el egreso del balance (y de la última barra del gráfico) es `outlook.expensesToDate`, con los costos fijos y cuotas contados por día; `currentMonth.expense*` es el mes completo, lo que muestra `/egresos`. En un mes terminado `outlook` es null
+- **Proyección al cierre** (`components/month-projection.tsx`): ingresos − egresos del mes completo + adelantos y saldos sin cobrar con fecha en el mes. Los cobros sin fecha no se suman y se avisa cuántos hay; los peajes no tienen fecha y tampoco entran
 - Gráfico de barras: comparativa últimos 6 meses (ingresos vs egresos)
 - Filtro por mes/año (DateFilterContext compartido con todo el dashboard)
 - Skeletons de carga para cada métrica
