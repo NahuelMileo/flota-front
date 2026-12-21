@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -72,8 +72,7 @@ export default function EditConceptForm({
       );
 
       if (!res.ok) {
-        const error = await res.json().catch(() => ({}));
-        throw new Error(error.message || error.title || JSON.stringify(error) || "Error al actualizar concepto");
+        throw new Error(await errorMessage(res, "Error al actualizar concepto"));
       }
 
       const updated = await res.json();

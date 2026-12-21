@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { ExpenseCategorySelect } from "@/components/expense-category-select";
@@ -211,12 +211,12 @@ export default function AddExpenseForm({
           }),
         });
         if (!res.ok) {
-          const e = await res.json().catch(() => ({}));
-          if (res.status === 409 || e.message === "Submission was already reviewed.") {
+          const message = await errorMessage(res, "Error al guardar los egresos");
+          if (res.status === 409 || message === "Submission was already reviewed.") {
             refreshPendingReceipts();
             throw new Error("Otra persona ya revisó este comprobante.");
           }
-          throw new Error(e.message || e.title || "Error al guardar los egresos");
+          throw new Error(message);
         }
         onSuccess(await res.json());
         return;
@@ -241,7 +241,7 @@ export default function AddExpenseForm({
             firstInstallmentDate: data.date,
           }),
         });
-        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al crear el plan de cuotas"); }
+        if (!res.ok) throw new Error(await errorMessage(res, "Error al crear el plan de cuotas"))
         const plan = await res.json();
         toast.success(`Plan de ${plan.installmentCount} cuotas creado`);
         onInstallmentsCreated();
@@ -273,7 +273,7 @@ export default function AddExpenseForm({
       );
 
       const failed = responses.find((r) => !r.ok);
-      if (failed) { const e = await failed.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al agregar egreso"); }
+      if (failed) throw new Error(await errorMessage(failed, "Error al agregar egreso"));
 
       const results: Expense[] = await Promise.all(responses.map((r) => r.json()));
       toast.success(results.length > 1 ? `${results.length} egresos agregados` : "Egreso agregado");

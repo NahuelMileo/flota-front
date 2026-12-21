@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -117,8 +117,7 @@ export default function AddMaintenanceForm({
       });
 
       if (!res.ok) {
-        const error = await res.json().catch(() => ({}));
-        throw new Error(error.message || error.title || JSON.stringify(error) || "Error al crear mantenimiento");
+        throw new Error(await errorMessage(res, "Error al crear mantenimiento"));
       }
 
       const newMaintenance = await res.json();

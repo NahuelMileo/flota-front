@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { formatCurrency, formatCurrency2, formatDate } from "@/lib/format"
 import { useCurrency } from "@/context/currency-context"
 import { toast } from "sonner"
@@ -361,7 +361,7 @@ export default function TruckDetailPage() {
 
   const handleDeleteIncome = useCallback(async (income: Income) => {
     const res = await fetchWithAuth(`/api/incomes/${income.id}`, { method: "DELETE" })
-    if (!res.ok) { const e = await res.json().catch(() => ({})); toast.error(e.message || e.title || "Error al eliminar ingreso"); return }
+    if (!res.ok) { toast.error(await errorMessage(res, "Error al eliminar ingreso")); return }
     toast.success("Ingreso eliminado")
     setAllIncomes((prev) => prev.filter((i) => i.id !== income.id))
     // El backend borró también su salario de chofer.

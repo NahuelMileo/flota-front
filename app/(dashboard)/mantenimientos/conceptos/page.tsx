@@ -11,7 +11,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api";
 import { useMaintenanceConcepts } from "@/hooks/use-maintenance-concepts";
 import { getColumns } from "./columns";
 import AddConceptForm from "./AddConceptForm";
@@ -56,12 +56,12 @@ export default function ConceptsPage() {
           `/api/maintenances/concepts/${concept.id}`,
           { method: "DELETE" }
         );
-        if (!res.ok) throw new Error();
+        await ensureOk(res);
 
         refresh();
         toast.success("Concepto eliminado");
-      } catch {
-        toast.error("Error al eliminar concepto");
+      } catch (err) {
+        toast.error(messageOf(err, "Error al eliminar concepto"));
       }
     },
     [refresh]

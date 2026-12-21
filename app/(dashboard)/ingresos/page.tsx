@@ -13,7 +13,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { TruckColorsProvider } from "@/components/truck-plate";
 import { getColumns, Income, normalizeIncomeType } from "./columns";
@@ -165,7 +165,7 @@ export default function IncomePage() {
         `/api/incomes/${income.id}`,
         { method: "DELETE" }
       );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar ingreso"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al eliminar ingreso"))
 
       setIncomes((prev) => prev.filter((i) => i.id !== income.id));
       toast.success("Ingreso eliminado");

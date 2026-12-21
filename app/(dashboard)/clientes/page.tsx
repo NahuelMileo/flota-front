@@ -13,7 +13,7 @@ import {
 import { DataTable, DataTableSkeleton } from "@/components/data-table"
 import { getColumns } from "./columns"
 import { toast } from "sonner"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { ClientForm, type ClientFormValues } from "@/components/client-form"
 import type { Client, ClientListResponse } from "@/types/client"
 import { useRetained } from "@/hooks/use-retained"
@@ -76,12 +76,12 @@ export default function ClientsPage() {
         method: "POST",
         body: JSON.stringify(data),
       })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setIsAddDialogOpen(false)
       toast.success("Cliente agregado exitosamente")
       await fetchClients()
-    } catch {
-      toast.error("Error al agregar cliente")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al agregar cliente"))
     } finally {
       setIsSubmitting(false)
     }
@@ -95,12 +95,12 @@ export default function ClientsPage() {
         method: "PUT",
         body: JSON.stringify(data),
       })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setEditingClient(null)
       toast.success("Cliente actualizado")
       await fetchClients()
-    } catch {
-      toast.error("Error al actualizar cliente")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al actualizar cliente"))
     } finally {
       setIsUpdating(false)
     }
@@ -112,15 +112,15 @@ export default function ClientsPage() {
       const res = await fetchWithAuth(`/api/clients/${client.id}`, {
         method: "DELETE",
       })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       toast.success("Cliente eliminado")
       if (clients.length === 1 && page > 1) {
         setPage((p) => p - 1)
       } else {
         await fetchClients()
       }
-    } catch {
-      toast.error("Error al eliminar cliente")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar cliente"))
     } finally {
       setIsDeleting(false)
     }

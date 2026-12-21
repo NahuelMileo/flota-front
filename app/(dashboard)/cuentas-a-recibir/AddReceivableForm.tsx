@@ -1,7 +1,7 @@
 "use client";
 
 import { SheetFormActions } from "@/components/sheet-form-actions";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { Client } from "@/types/client";
 import type { Receivable } from "@/types/receivable";
@@ -57,8 +57,7 @@ export default function AddReceivableForm({
         }),
       });
       if (!res.ok) {
-        const e = await res.json().catch(() => ({}));
-        throw new Error(e.message || e.title || "Error al crear la cuenta a recibir");
+        throw new Error(await errorMessage(res, "Error al crear la cuenta a recibir"));
       }
       toast.success("Cuenta a recibir creada");
       onSuccess(await res.json());

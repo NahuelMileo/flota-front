@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { MonthYearFields, type MonthYear } from "@/components/month-year-fields"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { currentMonthYear, formatMonthYear, isValidYear } from "@/lib/costs"
 import type { FixedCost } from "@/types/costs"
 
@@ -44,8 +44,7 @@ export function EndCostDialog({
         body: JSON.stringify({ lastMonth: last.month, lastYear: last.year }),
       })
       if (!res.ok) {
-        const e = await res.json().catch(() => ({}))
-        throw new Error(e.message || "No se pudo terminar el costo fijo")
+        throw new Error(await errorMessage(res, "No se pudo terminar el costo fijo"))
       }
       const updated: FixedCost = await res.json()
       toast.success(`${name} termina en ${formatMonthYear(last)}`)

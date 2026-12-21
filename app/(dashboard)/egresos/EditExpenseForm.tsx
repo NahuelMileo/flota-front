@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { ExpenseCategorySelect } from "@/components/expense-category-select";
@@ -159,7 +159,7 @@ export default function EditExpenseForm({
         },
       );
 
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al actualizar egreso"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al actualizar egreso"))
 
       const updated = await res.json();
       toast.success("Egreso actualizado");

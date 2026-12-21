@@ -5,7 +5,7 @@ import { useForm, Controller, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 import {
   Sheet,
   SheetContent,
@@ -118,7 +118,7 @@ function FixedCostForm({
           headers: { "Content-Type": "application/json" },
         }
       )
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || "Error al crear costo fijo") }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al crear costo fijo"))
       toast.success("Costo fijo creado")
       reset()
       setSelectedTruckId(null)

@@ -29,7 +29,7 @@ import { MonthCalendar, calendarRange } from "@/components/due-dates/month-calen
 import { useRealtimeEvent } from "@/context/realtime-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useTrucks } from "@/hooks/use-trucks"
-import { errorMessage, fetchWithAuth } from "@/lib/api"
+import { errorMessage, fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { dueDateName, dueDateOwner, parseIsoDate, toIsoDate } from "@/lib/due-date-format"
 import type { DueDate, SaveDueDateDto } from "@/types/due-date"
@@ -144,11 +144,11 @@ function DueDatesView() {
         method: "PATCH",
         body: JSON.stringify({ completed }),
       })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       replace(await res.json())
       toast.success(completed ? "Marcado como hecho" : "Vencimiento reabierto")
-    } catch {
-      toast.error("No se pudo actualizar el vencimiento")
+    } catch (err) {
+      toast.error(messageOf(err, "No se pudo actualizar el vencimiento"))
     } finally {
       setIsMutating(false)
     }
@@ -158,12 +158,12 @@ function DueDatesView() {
     setIsMutating(true)
     try {
       const res = await fetchWithAuth(`/api/due-dates/${dueDate.id}`, { method: "DELETE" })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setDueDates((prev) => prev?.filter((d) => d.id !== dueDate.id) ?? null)
       setEditing(null)
       toast.success("Vencimiento eliminado")
-    } catch {
-      toast.error("Error al eliminar el vencimiento")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar el vencimiento"))
     } finally {
       setIsMutating(false)
     }

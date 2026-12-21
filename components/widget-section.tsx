@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 
 // Widget de iPhone con la app Scriptable. El script es public/widget-iphone.js y lee
 // GET /api/widget/resumen-mes con un token propio de solo lectura, que se ve una única vez.
@@ -75,12 +75,12 @@ export function WidgetSection() {
     setBusy(true)
     try {
       const res = await fetchWithAuth("/api/widget/token", { method: "POST" })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       const { token, createdAtUtc } = await res.json()
       setNewToken(token)
       setStatus({ exists: true, createdAtUtc, lastUsedAtUtc: null })
-    } catch {
-      toast.error("No se pudo generar el token", { description: "Intentá de nuevo en unos segundos." })
+    } catch (err) {
+      toast.error(messageOf(err, "No se pudo generar el token"), { description: "Intentá de nuevo en unos segundos." })
     } finally {
       setBusy(false)
     }
@@ -90,12 +90,12 @@ export function WidgetSection() {
     setBusy(true)
     try {
       const res = await fetchWithAuth("/api/widget/token", { method: "DELETE" })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setNewToken(null)
       setStatus({ exists: false, createdAtUtc: null, lastUsedAtUtc: null })
       toast.success("Token revocado", { description: "El widget ya no puede leer los datos." })
-    } catch {
-      toast.error("No se pudo revocar el token", { description: "Intentá de nuevo en unos segundos." })
+    } catch (err) {
+      toast.error(messageOf(err, "No se pudo revocar el token"), { description: "Intentá de nuevo en unos segundos." })
     } finally {
       setBusy(false)
     }

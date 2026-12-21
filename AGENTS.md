@@ -122,7 +122,7 @@ Usá el que existe; no crees una variante local.
 ```ts
 // ✅ CORRECTO
 const res = await fetchWithAuth(`/api/due-dates?from=${from}&to=${to}`)
-if (!res.ok) throw new Error(await errorMessage(res, "Error al cargar"))
+await ensureOk(res)
 
 // ❌ INCORRECTO
 fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/due-dates`, { headers: { Authorization: … } })
@@ -132,7 +132,10 @@ fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/due-dates`, { headers: { Authoriza
   - Solo login y registro usan `apiUrl()` sin auth.
   - La pantalla OAuth usa `fetchWithSession`.
 - No hay react-query ni SWR: `useCallback` + `useEffect` + `useState`, o un contexto si varias pantallas comparten el dato.
-- **Errores:** el back responde `{ message }` o un ProblemDetails (`title`, `errors`). Leelo con `errorMessage(res, fallback)` de `lib/api.ts` y mostralo con `toast.error`.
+- **Errores:** el back responde `{ message }` (reglas del service) o un ValidationProblemDetails (`errors: { Campo: [...] }`, cuando falla un DataAnnotation del DTO). Nunca los leas a mano: los helpers de `lib/api.ts` entienden los dos.
+  - Con `throw`/`catch`: `await ensureOk(res)` y en el catch `toast.error(messageOf(err, "Error al …"))`. Un error de red o sin cuerpo usa el fallback.
+  - Sin `catch`: `toast.error(await errorMessage(res, "Error al …"))`.
+  - ❌ `if (!res.ok) throw new Error()` (tira el mensaje del back) y ❌ `e.message || e.title` (el `title` es siempre "One or more validation errors occurred.").
 - Si un endpoint devuelve la entidad actualizada, reemplazá la fila en memoria en vez de refetchear todo.
 - **Pantallas con filtro de mes:** al crear o editar en memoria respetá el mes elegido con `isInSelectedMonth()` de `lib/month-filter.ts`.
 - **Nunca mandes `tenantId` ni `userId` en el body o la URL.** El back los toma del token.

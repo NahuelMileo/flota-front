@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { copyText } from "@/lib/clipboard"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -64,12 +64,12 @@ function InviteCodeSection() {
         `/api/tenants/${tenantId}/join-codes`,
         { method: "POST" }
       )
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       const data: JoinCode = await res.json()
       setJoinCode(data)
       startCountdown(data.expiresAtUtc)
-    } catch {
-      toast.error("Error al generar el código")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al generar el código"))
     } finally {
       setIsGenerating(false)
     }
@@ -203,12 +203,12 @@ function CategoryRow({
         toast.error("Ya existe una categoría con ese nombre.")
         return
       }
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       onRenamed(await res.json())
       setIsEditing(false)
       toast.success("Categoría renombrada")
-    } catch {
-      toast.error("Error al renombrar la categoría")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al renombrar la categoría"))
     } finally {
       setIsSaving(false)
     }
@@ -357,13 +357,13 @@ function CategoriesSection() {
         toast.error("Ya existe una categoría con ese nombre.")
         return
       }
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       const created: ExpenseCategory = await res.json()
       setCategories((prev) => sortByName([...prev, created]))
       setNewName("")
       toast.success("Categoría creada")
-    } catch {
-      toast.error("Error al crear categoría")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al crear categoría"))
     } finally {
       setIsAdding(false)
     }
@@ -379,11 +379,11 @@ function CategoriesSection() {
         toast.error("Esta categoría está en uso y no se puede eliminar.")
         return
       }
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setCategories((prev) => prev.filter((c) => c.id !== category.id))
       toast.success("Categoría eliminada")
-    } catch {
-      toast.error("Error al eliminar categoría")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar categoría"))
     }
   }
 

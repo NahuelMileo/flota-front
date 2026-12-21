@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { toast } from "sonner"
 import OnboardingAuth from "@/components/ui/onboarding-auth"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 
 export default function OnboardingPage() {
   const [isCreating, setIsCreating] = useState(false)
@@ -31,15 +31,17 @@ export default function OnboardingPage() {
         }
       )
 
-      const data = await response.json()
       if (!response.ok) {
         toast.error("Error al crear la empresa", {
-          description:
-            data.message ||
+          description: await errorMessage(
+            response,
             "Ocurrió un error inesperado. Por favor, intenta de nuevo.",
+          ),
         })
         return
       }
+
+      const data = await response.json()
 
       toast.success("Empresa creada exitosamente", {
         description: "Redirigiendote al dashboard...",
@@ -80,16 +82,17 @@ export default function OnboardingPage() {
         }
       )
 
-      const data = await response.json()
-
       if (!response.ok) {
         toast.error("Error al unirse a la empresa", {
-          description:
-            data.message ||
+          description: await errorMessage(
+            response,
             "Código de invitación inválido. Por favor, verifica e intenta de nuevo.",
+          ),
         })
         return
       }
+
+      const data = await response.json()
 
       toast.success("Te has unido exitosamente", {
         description: "Redirigiendote al dashboard...",

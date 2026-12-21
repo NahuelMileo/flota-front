@@ -19,7 +19,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { toast } from "sonner"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { getColumns } from "./columns"
 import { TruckForm, type TruckFormValues } from "@/components/truck-form"
 import type { Truck } from "@/types/truck"
@@ -59,13 +59,13 @@ export default function TruckPage() {
         method: "POST",
         body: JSON.stringify(data),
       })
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       const created = await res.json()
       setIsAddSheetOpen(false)
       setTrucks((prev) => [...prev, created])
       toast.success("Camión agregado exitosamente")
-    } catch {
-      toast.error("Error al agregar camión")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al agregar camión"))
     } finally {
       setIsSubmitting(false)
     }
@@ -82,13 +82,13 @@ export default function TruckPage() {
           body: JSON.stringify({ currentKm: editingTruck.currentKm, ...data }),
         }
       )
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       const updated = await res.json()
       setTrucks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
       setEditingTruck(null)
       toast.success("Camión actualizado")
-    } catch {
-      toast.error("Error al actualizar camión")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al actualizar camión"))
     } finally {
       setIsUpdating(false)
     }
@@ -100,11 +100,11 @@ export default function TruckPage() {
         `/api/trucks/${truck.id}`,
         { method: "DELETE" }
       )
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       setTrucks((prev) => prev.filter((t) => t.id !== truck.id))
       toast.success("Camión eliminado")
-    } catch {
-      toast.error("Error al eliminar camión")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar camión"))
     }
   }, [])
 
