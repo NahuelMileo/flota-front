@@ -9,7 +9,11 @@ type PaddleEvent = { name?: string }
 
 type PaddleGlobal = {
   Environment: { set(environment: "sandbox"): void }
-  Initialize(options: { token: string; eventCallback?: (event: PaddleEvent) => void }): void
+  Initialize(options: {
+    token: string
+    checkout?: { settings?: { locale?: string } }
+    eventCallback?: (event: PaddleEvent) => void
+  }): void
   Checkout: {
     open(options: {
       transactionId: string
@@ -25,6 +29,13 @@ declare global {
 }
 
 const SCRIPT_URL = "https://cdn.paddle.com/paddle/v2/paddle.js"
+
+/*
+  Idioma del checkout. Paddle distingue "pt" (sale en portugués de Portugal: "encomenda",
+  "Enviámos") de "pt-BR". Va como default en Initialize para que también lo use el checkout
+  que Paddle.js abre solo en /pagar, y se repite al abrirlo desde Suscripción.
+*/
+export const CHECKOUT_LOCALE = "pt-BR"
 
 const listeners = new Set<(event: PaddleEvent) => void>()
 let loading: Promise<PaddleGlobal | null> | null = null
@@ -59,7 +70,11 @@ export function loadPaddle(): Promise<PaddleGlobal | null> {
         return
       }
       if (process.env.NEXT_PUBLIC_PADDLE_ENV !== "production") paddle.Environment.set("sandbox")
-      paddle.Initialize({ token, eventCallback: (event) => listeners.forEach((l) => l(event)) })
+      paddle.Initialize({
+        token,
+        checkout: { settings: { locale: CHECKOUT_LOCALE } },
+        eventCallback: (event) => listeners.forEach((l) => l(event)),
+      })
       resolve(paddle)
     }
     script.onerror = () => {

@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage, fetchWithAuth } from "@/lib/api"
 import { formatBRL } from "@/lib/format"
 import { useMyAccess } from "@/lib/my-access"
-import { isPaddleConfigured, loadPaddle, onPaddleEvent } from "@/lib/paddle"
+import { isPaddleConfigured, loadPaddle, onPaddleEvent, CHECKOUT_LOCALE } from "@/lib/paddle"
 import type { BillingCheckout, BillingLine, BillingStatus, SubscriptionStatus } from "@/types/billing"
 
 // Suscripción de la empresa, cobrada con Paddle. GET /api/billing la ve cualquiera del equipo;
@@ -114,7 +114,7 @@ export function SubscriptionSection() {
       const checkout: BillingCheckout = await res.json()
       paddle.Checkout.open({
         transactionId: checkout.transactionId,
-        settings: { displayMode: "overlay", locale: "pt" },
+        settings: { displayMode: "overlay", locale: CHECKOUT_LOCALE },
       })
     } catch {
       toast.error("No se pudo iniciar el pago")
