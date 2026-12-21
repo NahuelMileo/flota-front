@@ -13,7 +13,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { useMaintenanceConcepts } from "@/hooks/use-maintenance-concepts";
 import { getColumns, MaintenanceRow } from "./columns";
@@ -120,13 +120,13 @@ export default function MaintenancePage() {
         `/api/maintenances/${maintenance.id}`,
         { method: "DELETE" }
       );
-      if (!res.ok) throw new Error();
+      await ensureOk(res);
 
       setMaintenances((prev) => prev.filter((m) => m.id !== maintenance.id));
       setStatusRefreshKey((k) => k + 1);
       toast.success("Mantenimiento eliminado");
-    } catch {
-      toast.error("Error al eliminar mantenimiento");
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar mantenimiento"));
     }
   }, []);
 

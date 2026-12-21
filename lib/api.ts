@@ -118,11 +118,54 @@ export async function fetchWithSession(url: string, options: RequestInit = {}): 
   return res;
 }
 
-/**
- * Mensaje de error de una respuesta del back: `{ message }` de ExceptionMiddleware o el
- * `title` de un ProblemDetails de validación. Si no hay nada legible, usa el fallback.
- */
+/*
+  El back responde los errores en dos formatos:
+  - `{ message }`: ExceptionMiddleware (NotFound, reglas del service, conflictos).
+  - ValidationProblemDetails: `{ title, errors: { Campo: ["mensaje", ...] } }`. Lo arma
+    [ApiController] cuando falla un DataAnnotation del DTO, antes de llegar al controller.
+    El `title` es siempre "One or more validation errors occurred.": lo que sirve está en
+    `errors`, así que se usan esos mensajes y nunca el título.
+*/
+function messageFromBody(body: unknown): string {
+  if (!body || typeof body !== "object") return ""
+  const { message, errors } = body as { message?: unknown; errors?: unknown }
+
+  if (typeof message === "string" && message.trim()) return message
+
+  if (errors && typeof errors === "object") {
+    const messages = Object.values(errors as Record<string, unknown>)
+      .flatMap((value) => (Array.isArray(value) ? value : [value]))
+      .filter((m): m is string => typeof m === "string" && m.trim() !== "")
+    return [...new Set(messages)].join(" · ")
+  }
+
+  return ""
+}
+
+/** Error de una respuesta no-ok del back, con el mensaje que mandó (o vacío si no mandó nada legible). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = "ApiError"
+  }
+}
+
+/** Mensaje de error de una respuesta del back. Si no trae nada legible, usa el fallback. */
 export async function errorMessage(res: Response, fallback: string): Promise<string> {
   const body = await res.json().catch(() => null)
-  return body?.message || body?.title || fallback
+  return messageFromBody(body) || fallback
+}
+
+/** Devuelve la respuesta si es ok; si no, lanza un ApiError con el mensaje del back. */
+export async function ensureOk(res: Response): Promise<Response> {
+  if (!res.ok) throw new ApiError(await errorMessage(res, ""), res.status)
+  return res
+}
+
+/**
+ * Texto para mostrarle al usuario en un catch: el mensaje del back si vino uno, si no el
+ * fallback. Un error de red ("Failed to fetch") u otro error inesperado usa el fallback.
+ */
+export function messageOf(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.message ? error.message : fallback
 }

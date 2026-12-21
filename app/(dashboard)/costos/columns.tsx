@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { AlertTriangle, CalendarPlus, CalendarX2, Pencil, Power, Trash2, TruckIcon } from "lucide-react"
 import { toast } from "sonner"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { EndCostDialog } from "@/components/end-cost-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -53,7 +53,7 @@ function ExtendTemplatePopover({
           body: JSON.stringify({ months: parsed }),
         }
       )
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al expandir el costo fijo") }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al expandir el costo fijo"))
       const updated = await res.json()
       toast.success("Costo fijo expandido")
       onSuccess(updated)
@@ -122,7 +122,7 @@ function EndOrReactivateButton({
           body: JSON.stringify({ isActive: true }),
         }
       )
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al reactivar el costo fijo") }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al reactivar el costo fijo"))
       const updated = await res.json()
       toast.success("Costo fijo reactivado")
       onSuccess(updated)

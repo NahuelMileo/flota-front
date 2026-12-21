@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { ProportionSummary } from "@/components/proportion-summary"
 import { AnimatedCurrency } from "@/components/animated-figure"
 import { DataTable, DataTableSkeleton } from "@/components/data-table"
@@ -104,7 +104,7 @@ function EditFixedCostModal({
           }),
         }
       )
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al actualizar costo fijo") }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al actualizar costo fijo"))
       const updated = await res.json()
       toast.success("Costo fijo actualizado")
       onSuccess(updated)
@@ -209,7 +209,7 @@ export default function CostosPage() {
       `/api/costs/templates/${id}`,
       { method: "DELETE" }
     )
-    if (!res.ok) { const e = await res.json().catch(() => ({})); toast.error(e.message || e.title || "Error al eliminar el costo fijo"); return }
+    if (!res.ok) { toast.error(await errorMessage(res, "Error al eliminar el costo fijo")); return }
     toast.success("Costo fijo eliminado")
     setTemplates((prev) => prev.filter((t) => t.id !== id))
   }

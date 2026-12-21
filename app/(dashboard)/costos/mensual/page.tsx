@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { formatCurrency, formatCurrency2 } from "@/lib/format"
 import { useCurrency } from "@/context/currency-context"
 import { validateYear, validateMonth } from "@/utils/dateValidator"
@@ -167,10 +167,10 @@ function MonthlyCostsContent() {
           body: JSON.stringify({ isPaid }),
         }
       )
-      if (!res.ok) throw new Error()
-    } catch {
+      await ensureOk(res)
+    } catch (err) {
       setEntries((prev) => prev.map((e) => e.id === id ? { ...e, isPaid: !isPaid } : e))
-      toast.error("Error al actualizar el pago")
+      toast.error(messageOf(err, "Error al actualizar el pago"))
     }
   }
 
@@ -186,14 +186,14 @@ function MonthlyCostsContent() {
           body: JSON.stringify({ amount }),
         }
       )
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       await fetchEntries()
       toast.success("Monto actualizado")
-    } catch {
+    } catch (err) {
       setEntries((prev) =>
         prev.map((e) => e.id === id ? { ...e, amount: previous ?? amount } : e)
       )
-      toast.error("Error al actualizar el monto")
+      toast.error(messageOf(err, "Error al actualizar el monto"))
     }
   }
 

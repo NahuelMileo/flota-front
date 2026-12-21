@@ -22,11 +22,28 @@ function toOptionalNumber(v: string) {
   return isNaN(n) ? undefined : n
 }
 
+// Mismas reglas que CreateTruckDto en el back (alta y edición): así el error aparece en el
+// campo, en español, antes de mandar nada. Si cambia el DTO, cambia acá.
 export const truckSchema = z.object({
-  licensePlate: z.string().min(1, "La matrícula es requerida"),
-  model: z.string().optional(),
-  year: z.number().int().min(1900).max(2100).optional(),
-  estimatedMonthlyKm: z.number().min(0, "Debe ser ≥ 0").optional(),
+  licensePlate: z
+    .string()
+    .trim()
+    .min(1, "La matrícula es requerida")
+    .min(3, "La matrícula debe tener entre 3 y 20 caracteres")
+    .max(20, "La matrícula debe tener entre 3 y 20 caracteres")
+    .regex(/^[A-Za-z0-9-]+$/, "Usá solo letras, números y guiones, sin espacios"),
+  model: z.string().max(100, "El modelo no puede superar los 100 caracteres").optional(),
+  year: z
+    .number()
+    .int()
+    .min(1900, "El año debe estar entre 1900 y 2099")
+    .max(2099, "El año debe estar entre 1900 y 2099")
+    .optional(),
+  estimatedMonthlyKm: z
+    .number()
+    .positive("Debe ser mayor a 0")
+    .max(1000000, "Debe ser como mucho 1.000.000")
+    .optional(),
   color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Elegí un color válido")

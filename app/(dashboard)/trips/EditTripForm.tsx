@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -123,7 +123,7 @@ export default function EditTripForm({
         },
       );
 
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al actualizar"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al actualizar"))
 
       const updated = await res.json();
       toast.success("Viaje actualizado");

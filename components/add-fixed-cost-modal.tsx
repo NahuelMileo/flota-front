@@ -5,7 +5,7 @@ import { useForm, Controller, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import {
   Dialog,
   DialogContent,
@@ -119,7 +119,7 @@ export function AddFixedCostModal({ onSuccess }: AddFixedCostModalProps) {
           headers: { "Content-Type": "application/json" },
         }
       )
-      if (!res.ok) throw new Error()
+      await ensureOk(res)
       toast.success("Costo fijo creado")
       reset({
         scope: "PerTruck",
@@ -130,8 +130,8 @@ export function AddFixedCostModal({ onSuccess }: AddFixedCostModalProps) {
       })
       setOpen(false)
       onSuccess()
-    } catch {
-      toast.error("Error al crear costo fijo")
+    } catch (err) {
+      toast.error(messageOf(err, "Error al crear costo fijo"))
     }
   }
 

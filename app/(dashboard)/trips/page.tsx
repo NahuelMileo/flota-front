@@ -14,7 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { getColumns, Trip } from "./columns";
 import { useRealtimeEvent } from "@/context/realtime-context";
@@ -115,7 +115,7 @@ export default function TripsPage() {
         `/api/trips/${trip.id}`,
         { method: "DELETE" }
       );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar viaje"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al eliminar viaje"))
 
       setTrips((prev) => prev.filter((t) => t.id !== trip.id));
       toast.success("Viaje eliminado");

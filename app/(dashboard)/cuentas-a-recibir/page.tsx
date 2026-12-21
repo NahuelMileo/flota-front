@@ -13,7 +13,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, ensureOk, messageOf, errorMessage } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { useClients } from "@/hooks/use-clients";
 import { CollectingReceivableContext, getColumns } from "./columns";
@@ -139,7 +139,7 @@ export default function ReceivablesPage() {
   const handleDelete = useCallback(async (receivable: Receivable) => {
     try {
       const res = await fetchWithAuth(`/api/receivables/${receivable.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
+      await ensureOk(res);
       const { deletedIncomes } = await res.json();
       setReceivables((prev) => prev.filter((r) => r.id !== receivable.id));
       toast.success(
@@ -149,8 +149,8 @@ export default function ReceivablesPage() {
             }`
           : "Cuenta a recibir eliminada",
       );
-    } catch {
-      toast.error("Error al eliminar la cuenta a recibir");
+    } catch (err) {
+      toast.error(messageOf(err, "Error al eliminar la cuenta a recibir"));
     }
   }, []);
 
@@ -163,8 +163,7 @@ export default function ReceivablesPage() {
           body: JSON.stringify({ kind, dateUtc }),
         });
         if (!res.ok) {
-          const e = await res.json().catch(() => ({}));
-          throw new Error(e.message || e.title || "No se pudo registrar el cobro");
+          throw new Error(await errorMessage(res, "No se pudo registrar el cobro"));
         }
         replaceReceivable(await res.json());
         toast.success(`${RECEIVABLE_ITEM_LABELS[kind]} cobrado`);
@@ -185,8 +184,7 @@ export default function ReceivablesPage() {
           method: "DELETE",
         });
         if (!res.ok) {
-          const e = await res.json().catch(() => ({}));
-          throw new Error(e.message || e.title || "No se pudo deshacer el cobro");
+          throw new Error(await errorMessage(res, "No se pudo deshacer el cobro"));
         }
         replaceReceivable(await res.json());
         toast.success(`${RECEIVABLE_ITEM_LABELS[kind]} marcado como no cobrado`);

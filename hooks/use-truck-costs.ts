@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { fetchWithAuth } from "@/lib/api"
+import { fetchWithAuth, ensureOk, messageOf } from "@/lib/api"
 import { toast } from "sonner"
 import { validateYear } from "@/utils/dateValidator"
 import type { AllMonthsData, CostRow, SummaryMonth } from "@/types/costs"
@@ -71,15 +71,15 @@ export function useTruckCosts(truckId: string, year: number) {
           `/api/costs/entries/${entryId}`,
           { method: "PATCH", body: JSON.stringify({ isPaid }) }
         )
-        if (!res.ok) throw new Error()
-      } catch {
+        await ensureOk(res)
+      } catch (err) {
         setMonthsData((prev) => ({
           ...prev,
           [month]: prev[month]?.map((e) =>
             e.id === entryId ? { ...e, isPaid: !isPaid } : e
           ) ?? [],
         }))
-        toast.error("Error al actualizar el pago")
+        toast.error(messageOf(err, "Error al actualizar el pago"))
       }
     },
     []
@@ -99,17 +99,17 @@ export function useTruckCosts(truckId: string, year: number) {
           `/api/costs/entries/${entryId}`,
           { method: "PATCH", body: JSON.stringify({ amount }) }
         )
-        if (!res.ok) throw new Error()
+        await ensureOk(res)
         await fetchAll()
         toast.success("Monto actualizado")
-      } catch {
+      } catch (err) {
         setMonthsData((prev) => ({
           ...prev,
           [month]: prev[month]?.map((e) =>
             e.id === entryId ? { ...e, amount: previous ?? amount } : e
           ) ?? [],
         }))
-        toast.error("Error al actualizar el monto")
+        toast.error(messageOf(err, "Error al actualizar el monto"))
       }
     },
     [monthsData, fetchAll]

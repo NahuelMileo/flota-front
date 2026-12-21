@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useCurrency } from "@/context/currency-context";
 import { formatCurrency, formatCurrency2, formatDate } from "@/lib/format";
-import { fetchWithAuth } from "@/lib/api";
+import { fetchWithAuth, errorMessage } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { toast } from "sonner";
@@ -167,8 +167,8 @@ export default function TripDetailPage() {
           ),
         ]);
 
-        if (!tripRes.ok) { const e = await tripRes.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al cargar viaje"); }
-        if (!trucksRes.ok) { const e = await trucksRes.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al cargar camiones"); }
+        if (tripRes.ok) throw new Error(await errorMessage(tripRes, "Error al cargar viaje"));
+        if (trucksRes.ok) throw new Error(await errorMessage(trucksRes, "Error al cargar camiones"));
 
         const tripData = await tripRes.json();
         const trucksData = await trucksRes.json();
@@ -192,7 +192,7 @@ export default function TripDetailPage() {
         `/api/trips/${tripId}`,
         { method: "DELETE" }
       );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar viaje"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al eliminar viaje"))
       toast.success("Viaje eliminado");
       router.push("/trips");
     } catch (e) {
@@ -273,7 +273,7 @@ export default function TripDetailPage() {
         `/api/incomes/${id}`,
         { method: "DELETE" }
       );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar ingreso"); }
+      if (!res.ok) throw new Error(await errorMessage(res, "Error al eliminar ingreso"))
       setTrip(prev => {
         if (!prev) return null;
         // El backend borró también el salario del chofer de este ingreso.
