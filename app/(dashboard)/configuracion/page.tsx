@@ -21,11 +21,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { BellRing, Bot, Check, Copy, Pencil, RefreshCw, Trash2, Users, Tag, Lock, Smartphone, X } from "lucide-react"
+import { BellRing, Bot, Check, Copy, CreditCard, Pencil, RefreshCw, Trash2, Users, Tag, Lock, Smartphone, X } from "lucide-react"
 import { PushSettingsSection } from "@/components/notifications/push-settings"
 import { TeamSection } from "@/components/team-section"
 import { WidgetSection } from "@/components/widget-section"
 import { AiConnectionsSection } from "@/components/ai-connections-section"
+import { SubscriptionSection } from "@/components/subscription-section"
 import type { ExpenseCategory } from "@/types/expense-category"
 import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules"
 import { normalizeText } from "@/lib/normalize-text"
@@ -643,6 +644,7 @@ export default function ConfiguracionPage() {
     { id: "seguridad", label: "Seguridad", icon: Lock },
     { id: "asistentes", label: "Asistentes IA", icon: Bot },
     { id: "widget", label: "Widget", icon: Smartphone },
+    { id: "suscripcion", label: "Suscripción", icon: CreditCard },
   ]
 
   return (
@@ -692,6 +694,7 @@ export default function ConfiguracionPage() {
           {activeSection === "seguridad" && <ChangePasswordSection />}
           {activeSection === "asistentes" && <AiConnectionsSection />}
           {activeSection === "widget" && <WidgetSection />}
+          {activeSection === "suscripcion" && <SubscriptionSection />}
         </div>
       </div>
     </div>
