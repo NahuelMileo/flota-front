@@ -252,7 +252,10 @@ export default function TripDetailPage() {
   const handleEditIncomeSuccess = (updated: IncomeFormType, driverSalary?: ExpenseFormType) => {
     setTrip(prev => {
       if (!prev) return null;
-      const incomes = prev.incomes.map(i => i.id === updated.id ? { ...i, ...updated } : i);
+      // Cambiarle la fecha o el camión puede pasarlo a otro viaje: sale de este.
+      const incomes = updated.tripId === tripId
+        ? prev.incomes.map(i => i.id === updated.id ? { ...i, ...updated } : i)
+        : prev.incomes.filter(i => i.id !== updated.id);
       if (!driverSalary) {
         const totalIncome = incomes.reduce((sum, i) => sum + i.value, 0);
         return { ...prev, incomes, totalIncome, profit: totalIncome - prev.totalExpense };
@@ -289,7 +292,10 @@ export default function TripDetailPage() {
   const handleEditExpenseSuccess = (updated: ExpenseFormType) => {
     setTrip(prev => {
       if (!prev) return null;
-      const expenses = prev.expenses.map(e => e.id === updated.id ? { ...e, ...updated } : e);
+      // Cambiarle la fecha o el camión puede pasarlo a otro viaje: sale de este.
+      const expenses = updated.tripId === tripId
+        ? prev.expenses.map(e => e.id === updated.id ? { ...e, ...updated } : e)
+        : prev.expenses.filter(e => e.id !== updated.id);
       const totalExpense = expenses.reduce((sum, e) => sum + e.value, 0);
       const tripKm = prev.initialKm != null && prev.finalKm != null
         ? prev.finalKm - prev.initialKm

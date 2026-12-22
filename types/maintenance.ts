@@ -29,6 +29,7 @@ export type Maintenance = {
   type: "Preventive" | "Corrective"
   truckId: string
   truckLicensePlate: string
+  tripId?: string | null
   date: string
   kilometers: number
   value?: number | null

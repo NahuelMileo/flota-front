@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { TruckSelectContent } from "@/components/truck-select";
 import { fetchWithAuth } from "@/lib/api";
-import { useTripForDate } from "@/hooks/use-trip-for-date";
+import { useTripForEdit } from "@/hooks/use-trip-for-edit";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { ExpenseCategorySelect } from "@/components/expense-category-select";
@@ -108,8 +108,12 @@ export default function EditExpenseForm({
   });
 
   const currentCategoryId = watch("expenseCategoryId");
-  // El viaje del camión en la fecha del gasto: cambiar la fecha o el camión lo vuelve a buscar.
-  const activeTrip = useTripForDate(watch("truckId"), watch("date"));
+  // Conserva el viaje que tenía; cambiar la fecha o el camión lo vuelve a buscar.
+  const { tripId, trip } = useTripForEdit(
+    { tripId: expense.tripId, truckId: expense.truckId, date: expense.date.split("T")[0] },
+    watch("truckId"),
+    watch("date"),
+  );
   const currentCategory = categories.find((c) => c.id === currentCategoryId);
   const isFuelType = isFuelCategory(currentCategory?.name);
   const asksForKm = asksForOptionalKilometers(currentCategory?.name);
@@ -137,9 +141,7 @@ export default function EditExpenseForm({
             currency: data.currency,
             kilometers: data.kilometers ?? null,
             liters: data.liters ?? null,
-            // Solo conservar el tripId original si el camión no cambió — si cambió,
-            // ese viaje pertenece al camión anterior y no debe reenviarse.
-            tripId: activeTrip?.id ?? (data.truckId === expense.truckId ? expense.tripId : null) ?? null,
+            tripId,
           }),
         },
       );
@@ -241,12 +243,12 @@ export default function EditExpenseForm({
           />
         </Field>
 
-        {activeTrip && (
+        {trip && (
           <Field>
             <Label>Viaje</Label>
             <Input
               disabled
-              value={`${activeTrip.origin} → ${activeTrip.destination}`}
+              value={`${trip.origin} → ${trip.destination}`}
               className="bg-muted cursor-not-allowed"
             />
           </Field>

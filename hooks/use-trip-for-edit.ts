@@ -7,7 +7,7 @@ import { useTripForDate, type TripForDate } from "@/hooks/use-trip-for-date"
 type Saved = { tripId?: string | null; truckId: string | null; date: string }
 
 /*
-  Viaje de un ingreso o cuenta a recibir que se está editando. Mientras no cambien el camión
+  Viaje de un ingreso, egreso, mantenimiento o cuenta a recibir que se está editando. Mientras no cambien el camión
   ni la fecha, conserva el que ya tenía (o ninguno): corregir un monto no puede moverlo de
   viaje. Si cambian, pasa al viaje de ese camión en esa fecha, igual que en un alta.
 

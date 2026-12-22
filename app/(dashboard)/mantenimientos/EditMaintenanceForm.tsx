@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchWithAuth } from "@/lib/api";
+import { useTripForEdit } from "@/hooks/use-trip-for-edit";
 import type { Truck } from "@/types/truck";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -98,6 +99,13 @@ export default function EditMaintenanceForm({
     (value ?? 0) > 0 && installments > 1 ? ((value ?? 0) / installments).toFixed(2) : null;
   const conceptItems = concepts.map((c) => ({ label: c.name, value: c.id }));
 
+  // El PUT reemplaza el viaje: sin mandarlo, editar un mantenimiento se lo borraba.
+  const { tripId } = useTripForEdit(
+    { tripId: maintenance.tripId, truckId: maintenance.truckId, date: maintenance.date.split("T")[0] },
+    watch("truckId"),
+    watch("date"),
+  );
+
   const onSubmit = async (data: MaintenanceFormValues) => {
     setIsLoading(true);
     try {
@@ -109,6 +117,7 @@ export default function EditMaintenanceForm({
         date: data.date + "T00:00:00Z",
         kilometers: data.kilometers,
         truckId: data.truckId,
+        tripId,
         maintenanceConceptId: data.maintenanceConceptId,
         installmentCount: data.value && data.value > 0 ? data.installments : 1,
       };
