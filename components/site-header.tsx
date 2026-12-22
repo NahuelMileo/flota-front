@@ -14,6 +14,7 @@ const CURRENCIES: DisplayCurrency[] = ["USD", "BRL", "UYU"];
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/trips": "Viajes",
+  "/bandeja": "Bandeja",
   "/camiones": "Camiones",
   "/mantenimientos": "Mantenimientos",
   "/mantenimientos/conceptos": "Conceptos de mantenimiento",
