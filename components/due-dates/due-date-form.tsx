@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { TruckSelectContent } from "@/components/truck-select"
 import { Textarea } from "@/components/ui/textarea"
 import { SheetFormActions } from "@/components/sheet-form-actions"
 import { cn } from "@/lib/utils"
@@ -172,15 +173,7 @@ export function DueDateForm({
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {truckItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
+                <TruckSelectContent items={truckItems} trucks={trucks} />
               </Select>
             )}
           />

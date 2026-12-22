@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TruckSelectContent } from "@/components/truck-select";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
 import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
@@ -205,15 +206,7 @@ export function ReceivableFormFields({
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Seleccionar camión" />
               </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {truckItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
+              <TruckSelectContent items={truckItems} trucks={trucks} />
             </Select>
           )}
         />
