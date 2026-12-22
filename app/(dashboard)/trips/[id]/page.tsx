@@ -39,7 +39,8 @@ import { FuelEfficiency } from "@/components/fuel-efficiency";
 import { MonthBalance } from "@/components/month-balance";
 import AddIncomeForm from "@/app/(dashboard)/ingresos/AddIncomeForm";
 import EditIncomeForm from "@/app/(dashboard)/ingresos/EditIncomeForm";
-import { Income as IncomeFormType, normalizeIncomeType } from "@/app/(dashboard)/ingresos/columns";
+import { Income as IncomeFormType } from "@/app/(dashboard)/ingresos/columns";
+import { incomeTypeLabel } from "@/lib/income-type";
 import AddExpenseForm from "@/app/(dashboard)/egresos/AddExpenseForm";
 import EditExpenseForm from "@/app/(dashboard)/egresos/EditExpenseForm";
 import { Expense as ExpenseFormType } from "@/app/(dashboard)/egresos/columns";
@@ -517,7 +518,7 @@ export default function TripDetailPage() {
                   <p className="text-xs text-muted-foreground">
                     {formatDate(income.dateUtc)}
                     <span className="mx-1.5">·</span>
-                    {normalizeIncomeType(String(income.type)) === "1" ? "Flete" : "Otro"}
+                    {incomeTypeLabel(income.type)}
                   </p>
                 </div>
                 <p className="font-medium tabular-nums">{fmtMoney(getDisplayValue(income))}</p>

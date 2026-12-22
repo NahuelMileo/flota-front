@@ -10,7 +10,7 @@ export function incomeDetail(income: LabeledIncome): string {
   return same ? "" : income.description
 }
 
-/** Cómo se nombra un ingreso en listados: "BBM", "BBM · Diarias" o "Venta de chatarra". */
+/** Cómo se nombra un ingreso en listados: "BBM", "BBM · Carga de soja" o "Venta de chatarra". */
 export function incomeLabel(income: LabeledIncome): string {
   return [income.clientName, incomeDetail(income)].filter(Boolean).join(" · ")
 }

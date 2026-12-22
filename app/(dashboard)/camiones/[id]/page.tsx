@@ -39,7 +39,8 @@ import {
 import EditIncomeForm from "@/app/(dashboard)/ingresos/EditIncomeForm"
 import { incomeLabel } from "@/lib/income-label"
 import EditExpenseForm from "@/app/(dashboard)/egresos/EditExpenseForm"
-import { normalizeIncomeType, type Income } from "@/app/(dashboard)/ingresos/columns"
+import type { Income } from "@/app/(dashboard)/ingresos/columns"
+import { IncomeTypeBadge } from "@/components/income-type-badge"
 import type { Expense } from "@/app/(dashboard)/egresos/columns"
 import type { Truck } from "@/types/truck"
 import { useOdometerReadings } from "@/hooks/use-odometer-readings"
@@ -168,12 +169,7 @@ function buildIncomeColumns(
     {
       accessorKey: "type",
       header: "Categoría",
-      cell: ({ row }) => {
-        // La API manda "Freight"/"Other": sin normalizar, todo salía como "Otro".
-        return normalizeIncomeType(row.getValue("type") as string) === "1"
-          ? <Badge variant="outline" className="border-success-border bg-success-surface text-success">Flete</Badge>
-          : <Badge variant="outline">Otro</Badge>
-      },
+      cell: ({ row }) => <IncomeTypeBadge type={row.getValue("type") as string} />,
     },
     {
       accessorKey: "dateUtc",

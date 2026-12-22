@@ -14,20 +14,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { IncomeTypeBadge } from "@/components/income-type-badge";
 import { TruckPlateCell } from "@/components/truck-plate";
 import { ConfirmDeleteAction } from "@/components/confirm-delete-action";
 import { formatCurrency, formatDate, DisplayCurrency } from "@/lib/format";
 import { getDisplayValue } from "@/lib/currency";
 import { RECEIVABLE_ITEM_LABELS, type ReceivableItemKind } from "@/types/receivable";
-
-const incomeTypeMap: Record<string, "1" | "2"> = {
-  "1": "1", Freight: "1", Flete: "1",
-  "2": "2", Other: "2", Otro: "2",
-}
-
-export function normalizeIncomeType(type: string): "1" | "2" {
-  return incomeTypeMap[type] ?? "1"
-}
 
 export type Income = {
   id: string;
@@ -112,12 +104,7 @@ export function getColumns(
     {
       accessorKey: "type",
       header: "Categoría",
-      cell: ({ row }) => {
-        const type = row.getValue("type") as string;
-        const normalized = normalizeIncomeType(type);
-        if (normalized === "1") return <Badge variant="outline" className="border-success-border bg-success-surface text-success">Flete</Badge>;
-        return <Badge variant="outline">Otro</Badge>;
-      },
+      cell: ({ row }) => <IncomeTypeBadge type={row.getValue("type") as string} />,
     },
     {
       id: "actions",
