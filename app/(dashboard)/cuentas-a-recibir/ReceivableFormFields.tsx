@@ -12,16 +12,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TruckSelectContent } from "@/components/truck-select";
+import type { TripForDate } from "@/hooks/use-trip-for-date";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
-import { fetchWithAuth } from "@/lib/api";
 import type { Truck } from "@/types/truck";
 import type { Client } from "@/types/client";
 import { z } from "zod";
-import { useCallback, useRef, useState } from "react";
 import type { Control, UseFormRegister, UseFormSetValue, FieldErrors } from "react-hook-form";
 import { Controller, useWatch } from "react-hook-form";
-
-export type ActiveTrip = { id: string; origin: string; destination: string };
 
 export const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -88,33 +85,6 @@ export function todayIso() {
   ).padStart(2, "0")}`;
 }
 
-// Mismo patrón que AddIncomeForm: el camión puede cambiar mientras un fetch está en
-// vuelo, así que se descarta toda respuesta que no sea la del último pedido.
-export function useActiveTrip(enabled: boolean) {
-  const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
-  const requestId = useRef(0);
-
-  const fetchActiveTrip = useCallback(
-    async (truckId: string | null) => {
-      const current = ++requestId.current;
-      if (!truckId || !enabled) {
-        setActiveTrip(null);
-        return;
-      }
-      try {
-        const res = await fetchWithAuth(`/api/trips/active?truckId=${truckId}`);
-        if (current !== requestId.current) return;
-        setActiveTrip(res.ok ? await res.json() : null);
-      } catch {
-        if (current === requestId.current) setActiveTrip(null);
-      }
-    },
-    [enabled],
-  );
-
-  return { activeTrip, setActiveTrip, fetchActiveTrip };
-}
-
 type FieldsProps = {
   control: Control<ReceivableFormValues>;
   register: UseFormRegister<ReceivableFormValues>;
@@ -124,8 +94,7 @@ type FieldsProps = {
   /** Sin camiones no se pregunta el camión: ya viene dado (al completar un viaje). */
   trucks?: Truck[];
   tollAmount: number | undefined;
-  activeTrip?: ActiveTrip | null;
-  onTruckChange?: (truckId: string | null) => void;
+  trip?: TripForDate | null;
 };
 
 export function ReceivableFormFields({
@@ -136,8 +105,7 @@ export function ReceivableFormFields({
   clients,
   trucks,
   tollAmount,
-  activeTrip,
-  onTruckChange,
+  trip,
 }: FieldsProps) {
   const clientItems = clients.map((c) => ({ label: c.name, value: c.id }));
   const truckItems = (trucks ?? []).map((t) => ({
@@ -198,10 +166,7 @@ export function ReceivableFormFields({
             <Select
               items={truckItems}
               value={field.value || ""}
-              onValueChange={(value) => {
-                field.onChange(value);
-                onTruckChange?.(value);
-              }}
+              onValueChange={field.onChange}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Seleccionar camión" />
@@ -213,12 +178,12 @@ export function ReceivableFormFields({
         <FieldError errors={[errors.truckId]} />
       </Field>}
 
-      {activeTrip && (
+      {trip && (
         <Field>
           <Label>Viaje</Label>
           <Input
             disabled
-            value={`${activeTrip.origin} → ${activeTrip.destination}`}
+            value={`${trip.origin} → ${trip.destination}`}
             className="bg-muted cursor-not-allowed"
           />
         </Field>

@@ -24,11 +24,10 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Income } from "./columns";
 import { Expense } from "@/app/(dashboard)/egresos/columns";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useTripForDate } from "@/hooks/use-trip-for-date";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fetchDriverSalary } from "@/lib/driver-salary";
-
-type ActiveTrip = { id: string; origin: string; destination: string };
 
 
 const incomeSchema = z.object({
@@ -68,26 +67,6 @@ export default function AddIncomeForm({
 }) {
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
-  const activeTripRequestId = useRef(0);
-
-  const fetchActiveTrip = useCallback(async (truckId: string | null) => {
-    const requestId = ++activeTripRequestId.current;
-    if (!truckId || truckId === "none" || tripId) { setActiveTrip(null); return; }
-    try {
-      const res = await fetchWithAuth(`/api/trips/active?truckId=${truckId}`);
-      if (requestId !== activeTripRequestId.current) return; // el camión ya cambió de nuevo, descartar
-      if (res.ok) setActiveTrip(await res.json());
-      else setActiveTrip(null);
-    } catch {
-      if (requestId === activeTripRequestId.current) setActiveTrip(null);
-    }
-  }, [tripId]);
-
-  useEffect(() => {
-    if (defaultTruckId && !tripId) fetchActiveTrip(defaultTruckId);
-  }, [defaultTruckId, tripId, fetchActiveTrip]);
-
   const truckItems = [
     { label: "Empresa", value: "none" },
     ...trucks.map((t) => ({
@@ -126,6 +105,8 @@ export default function AddIncomeForm({
     },
   });
 
+  // El viaje del camión en la fecha del ingreso, no el que está en curso hoy.
+  const activeTrip = useTripForDate(tripId ? null : watch("truckId"), watch("dateUtc"));
   const currentType = watch("type");
   const isFlete = currentType === "1";
 
@@ -222,10 +203,6 @@ export default function AddIncomeForm({
                 value={field.value ?? "none"}
                 onValueChange={(value) => {
                   field.onChange(value === "none" ? null : value);
-                  // Limpiar antes de refetchear: si el usuario envía el form mientras
-                  // el fetch está en curso, no debe quedar pegado el viaje del camión anterior.
-                  setActiveTrip(null);
-                  fetchActiveTrip(value === "none" ? null : value);
                 }}
               >
                 <SelectTrigger className="w-full">
