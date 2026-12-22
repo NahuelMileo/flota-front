@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import EditIncomeForm from "@/app/(dashboard)/ingresos/EditIncomeForm"
+import { incomeLabel } from "@/lib/income-label"
 import EditExpenseForm from "@/app/(dashboard)/egresos/EditExpenseForm"
 import { normalizeIncomeType, type Income } from "@/app/(dashboard)/ingresos/columns"
 import type { Expense } from "@/app/(dashboard)/egresos/columns"
@@ -142,7 +143,7 @@ function buildIncomeColumns(
   getDisplayValue: (item: CurrencyItem) => number,
 ): ColumnDef<Income>[] {
   return [
-    { accessorKey: "description", header: "Descripción" },
+    { id: "client", accessorFn: incomeLabel, header: "Cliente / detalle" },
     {
       // Ordena por lo que se muestra (convertido a la moneda elegida), no por el valor
       // en su moneda original: mezclar USD, BRL y UYU daba un orden sin sentido.
@@ -200,7 +201,7 @@ function buildIncomeColumns(
                   <AlertDialogTitle>¿Eliminar ingreso?</AlertDialogTitle>
                   <AlertDialogDescription>
                     Esta acción no se puede deshacer. Se eliminará{" "}
-                    <span className="font-medium text-foreground">{income.description}</span>.
+                    <span className="font-medium text-foreground">{incomeLabel(income)}</span>.
                     {income.driverSalaryExpenseId && " También se eliminará el egreso de salario del chofer."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>

@@ -28,15 +28,20 @@ import { useState, useEffect } from "react";
 import { useTripForDate } from "@/hooks/use-trip-for-date";
 import { Checkbox } from "@/components/ui/checkbox";
 import { fetchDriverSalary } from "@/lib/driver-salary";
+import { IncomeClientFields } from "@/components/income-client-fields";
 
 
 const incomeSchema = z.object({
-  description: z.string().min(1, "La descripción es requerida"),
+  clientId: z.string().nullable(),
+  description: z.string().max(500, "Máximo 500 caracteres"),
   value: z.number().positive("El valor debe ser mayor a 0"),
   dateUtc: z.string().min(1, "La fecha es requerida"),
   truckId: z.string().nullable(),
   type: z.enum(["1", "2"]),
   currency: z.enum(["USD", "BRL", "UYU"]),
+}).refine((data) => data.clientId || data.description.trim(), {
+  message: "Elegí un cliente o escribí un detalle",
+  path: ["description"],
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
@@ -94,10 +99,13 @@ export default function AddIncomeForm({
     handleSubmit,
     control,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<IncomeFormValues>({
     resolver: zodResolver(incomeSchema),
     defaultValues: {
+      clientId: null,
+      description: "",
       dateUtc: todayIso,
       truckId: defaultTruckId ?? null,
       type: "1",
@@ -125,7 +133,8 @@ export default function AddIncomeForm({
         {
           method: "POST",
           body: JSON.stringify({
-            description: data.description,
+            clientId: data.clientId,
+            description: data.description.trim() || null,
             value: data.value,
             dateUtc: data.dateUtc,
             truckId: data.truckId === "none" ? null : data.truckId,
@@ -156,11 +165,13 @@ export default function AddIncomeForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <FieldGroup>
-        <Field>
-          <Label>Descripción</Label>
-          <Input {...register("description")} placeholder="Rodut" />
-          <FieldError errors={[errors.description]} />
-        </Field>
+        <IncomeClientFields
+          clientId={watch("clientId")}
+          onClientChange={(clientId) => setValue("clientId", clientId)}
+          description={watch("description")}
+          onDescriptionChange={(description) => setValue("description", description)}
+          error={errors.description?.message}
+        />
 
         <Field>
           <Label>Valor</Label>

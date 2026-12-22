@@ -1,4 +1,5 @@
 "use client";
+import { incomeLabel } from "@/lib/income-label";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { Pencil, Trash2 } from "lucide-react";
@@ -41,6 +42,9 @@ export type Income = {
   type: string;
   currency: string; // "USD" | "BRL" | "UYU"
   tripId?: string | null;
+  // Cliente elegido en un ingreso cargado a mano. En un cobro es receivableClientName.
+  clientId?: string | null;
+  clientName?: string | null;
   // Presentes solo cuando el ingreso es el cobro de una cuenta a recibir.
   receivableId?: string | null;
   receivableKind?: ReceivableItemKind | null;
@@ -57,8 +61,9 @@ export function getColumns(
 ): ColumnDef<Income>[] {
   return [
     {
-      accessorKey: "description",
-      header: "Descripción",
+      id: "client",
+      accessorFn: incomeLabel,
+      header: "Cliente / detalle",
     },
     {
       // Ordena por lo que se muestra (convertido a la moneda elegida), no por el valor
@@ -139,7 +144,7 @@ export function getColumns(
                   <AlertDialogDescription>
                     Esta acción no se puede deshacer. Se eliminará el ingreso{" "}
                     <span className="font-medium text-foreground">
-                      {income.description}
+                      {incomeLabel(income)}
                     </span>{" "}
                     por valor de{" "}
                     <span className="font-medium text-foreground">

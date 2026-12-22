@@ -43,6 +43,7 @@ import { Income as IncomeFormType, normalizeIncomeType } from "@/app/(dashboard)
 import AddExpenseForm from "@/app/(dashboard)/egresos/AddExpenseForm";
 import EditExpenseForm from "@/app/(dashboard)/egresos/EditExpenseForm";
 import { Expense as ExpenseFormType } from "@/app/(dashboard)/egresos/columns";
+import { incomeLabel } from "@/lib/income-label";
 import { useRetained } from "@/hooks/use-retained";
 
 
@@ -59,6 +60,8 @@ type Income = {
   type: string;
   currency: string;
   tripId?: string | null;
+  clientId?: string | null;
+  clientName?: string | null;
   driverSalaryExpenseId?: string | null;
   driverSalaryPercentage?: number | null;
 };
@@ -510,7 +513,7 @@ export default function TripDetailPage() {
                 className="group grid grid-cols-[1fr_auto_auto] items-center gap-x-3 border-b py-2 last:border-0"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{income.description}</p>
+                  <p className="truncate font-medium">{incomeLabel(income)}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatDate(income.dateUtc)}
                     <span className="mx-1.5">·</span>
