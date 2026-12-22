@@ -110,28 +110,17 @@ export default function TripsPage() {
     setEditingTrip(null);
   };
 
-  const handleDeleteTrip = useCallback(async (trip: Trip) => {
-    try {
-      const res = await fetchWithAuth(
-        `/api/trips/${trip.id}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar viaje"); }
-
-      setTrips((prev) => prev.filter((t) => t.id !== trip.id));
-      toast.success("Viaje eliminado");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al eliminar viaje");
-    }
+  const handleTripDeleted = useCallback((trip: Trip) => {
+    setTrips((prev) => prev.filter((t) => t.id !== trip.id));
   }, []);
 
   const columns = useMemo(
     () => getColumns(
       (trip) => router.push(`/trips/${trip.id}`),
       (trip) => setEditingTrip(trip),
-      handleDeleteTrip
+      handleTripDeleted
     ),
-    [handleDeleteTrip, router]
+    [handleTripDeleted, router]
   );
 
   // ================= FILTER OPTIONS =================

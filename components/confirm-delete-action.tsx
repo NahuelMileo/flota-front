@@ -8,6 +8,7 @@ type Props = {
   label?: string
   /** Texto mientras se borra; por defecto "Eliminando...". */
   pendingLabel?: string
+  disabled?: boolean
 }
 
 /**
@@ -19,6 +20,7 @@ export function ConfirmDeleteAction({
   onConfirm,
   label = "Eliminar",
   pendingLabel = "Eliminando...",
+  disabled = false,
 }: Props) {
   const [isPending, setIsPending] = useState(false)
   // El estado tarda un render en deshabilitar el botón; el ref frena el doble click.
@@ -39,7 +41,7 @@ export function ConfirmDeleteAction({
   return (
     <AlertDialogAction
       variant="destructive"
-      disabled={isPending}
+      disabled={disabled || isPending}
       aria-busy={isPending}
       onClick={handleClick}
     >
