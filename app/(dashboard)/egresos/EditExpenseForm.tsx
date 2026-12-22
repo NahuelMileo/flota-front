@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { TruckSelectContent } from "@/components/truck-select";
 import { fetchWithAuth } from "@/lib/api";
+import { useTripForDate } from "@/hooks/use-trip-for-date";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { ExpenseCategorySelect } from "@/components/expense-category-select";
@@ -32,10 +33,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Expense } from "./columns";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { asksForOptionalKilometers, isFuelCategory } from "@/lib/expense-category-rules";
 
-type ActiveTrip = { id: string; origin: string; destination: string };
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -72,28 +72,10 @@ export default function EditExpenseForm({
   categories: ExpenseCategory[];
   onSuccess: (expense: Expense) => void;
 }) {
-  const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(null);
-  const activeTripRequestId = useRef(0);
   // Nombre y categoría salen del concepto del mantenimiento: solo se editan desde ahí.
   const isMaintenance = !!expense.maintenanceId;
   const [pendingData, setPendingData] = useState<ExpenseFormValues | null>(null);
 
-  const fetchActiveTrip = useCallback(async (truckId: string | null) => {
-    const requestId = ++activeTripRequestId.current;
-    if (!truckId || truckId === "none") { setActiveTrip(null); return; }
-    try {
-      const res = await fetchWithAuth(`/api/trips/active?truckId=${truckId}`);
-      if (requestId !== activeTripRequestId.current) return; // el camión ya cambió de nuevo, descartar
-      if (res.ok) setActiveTrip(await res.json());
-      else setActiveTrip(null);
-    } catch {
-      if (requestId === activeTripRequestId.current) setActiveTrip(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (expense.truckId) fetchActiveTrip(expense.truckId);
-  }, [expense.truckId, fetchActiveTrip]);
 
   const truckItems = [
     ...(isMaintenance ? [] : [{ label: "Empresa", value: "none" }]),
@@ -126,6 +108,8 @@ export default function EditExpenseForm({
   });
 
   const currentCategoryId = watch("expenseCategoryId");
+  // El viaje del camión en la fecha del gasto: cambiar la fecha o el camión lo vuelve a buscar.
+  const activeTrip = useTripForDate(watch("truckId"), watch("date"));
   const currentCategory = categories.find((c) => c.id === currentCategoryId);
   const isFuelType = isFuelCategory(currentCategory?.name);
   const asksForKm = asksForOptionalKilometers(currentCategory?.name);
@@ -246,10 +230,6 @@ export default function EditExpenseForm({
                 value={field.value ?? "none"}
                 onValueChange={(value) => {
                   field.onChange(value === "none" ? null : value);
-                  // Limpiar antes de refetchear: si el usuario envía el form mientras
-                  // el fetch está en curso, no debe quedar pegado el viaje del camión anterior.
-                  setActiveTrip(null);
-                  fetchActiveTrip(value === "none" ? null : value);
                 }}
               >
                 <SelectTrigger className="w-full">
