@@ -109,8 +109,8 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - Filtros: por camión, por tipo (Flete / Otro)
 - Total con `TotalLine` (cifra, conteo y variación %) — sin card
 - Gráfico: ingresos por camión (barras, ordenado desc, "Sin asignar" para sin camión)
-- Tabla: Descripción, Valor (en moneda de visualización), Moneda original (badge), Camión (matrícula con el color del camión, ver `components/truck-plate.tsx`), Fecha, Tipo (badge), Acciones
-- Alta: descripción, valor, fecha, camión (opcional), tipo (Flete/Otro), moneda (BRL/USD/UYU) → POST `/api/incomes`
+- Tabla: Cliente / detalle (`incomeLabel`), Valor (en moneda de visualización), Moneda original (badge), Camión (matrícula con el color del camión, ver `components/truck-plate.tsx`), Fecha, Tipo (badge), Acciones
+- Alta: cliente (selector de la entidad Clientes) y detalle libre — hace falta uno de los dos (`IncomeClientFields`); sin detalle el back guarda el nombre del cliente —, valor, fecha, camión (opcional), tipo (Flete/Otro), moneda (BRL/USD/UYU) → POST `/api/incomes`
   - Si tipo = Flete: opción de crear egreso de salario para chofer (default 15%, configurable 0-100%)
 - Edición: mismos campos pre-cargados → PUT `/api/incomes/{id}`
 - Eliminación: AlertDialog → DELETE `/api/incomes/{id}`
@@ -284,7 +284,7 @@ Status API (string): `"Scheduled"`, `"InProgress"`, `"Completed"`, `"Cancelled"`
 
 ### Income
 ```
-{ id, description, value, valueUSD, valueBRL, valueUYU, currency, truckId, truckLicensePlate, dateUtc, type, tripId?, receivableId?, receivableKind?, receivableClientName? }
+{ id, description, value, valueUSD, valueBRL, valueUYU, currency, truckId, truckLicensePlate, dateUtc, type, tripId?, clientId?, clientName?, receivableId?, receivableKind?, receivableClientName? }
 ```
 - `type` (API string): `"Freight"` = Flete, `"Other"` = Otro — usar `normalizeIncomeType()` para mapear a `"1"`/`"2"`
 - `currency` (API string): `"USD"` | `"BRL"` | `"UYU"`

@@ -22,17 +22,23 @@ import { toast } from "sonner";
 import { Income, normalizeIncomeType } from "./columns";
 import type { Expense } from "@/app/(dashboard)/egresos/columns";
 import { fetchDriverSalary } from "@/lib/driver-salary";
+import { IncomeClientFields } from "@/components/income-client-fields";
+import { incomeDetail } from "@/lib/income-label";
 import { useState } from "react";
 import { useTripForEdit } from "@/hooks/use-trip-for-edit";
 
 
 const incomeSchema = z.object({
-  description: z.string().min(1, "La descripción es requerida"),
+  clientId: z.string().nullable(),
+  description: z.string().max(500, "Máximo 500 caracteres"),
   value: z.number().positive("El valor debe ser mayor a 0"),
   dateUtc: z.string().min(1, "La fecha es requerida"),
   truckId: z.string().nullable(),
   type: z.enum(["1", "2"]),
   currency: z.enum(["USD", "BRL", "UYU"]),
+}).refine((data) => data.clientId || data.description.trim(), {
+  message: "Elegí un cliente o escribí un detalle",
+  path: ["description"],
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
@@ -75,11 +81,13 @@ export default function EditIncomeForm({
     handleSubmit,
     control,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<IncomeFormValues>({
     resolver: zodResolver(incomeSchema),
     defaultValues: {
-      description: income.description,
+      clientId: income.clientId ?? null,
+      description: incomeDetail(income),
       value: income.value,
       dateUtc: income.dateUtc.split("T")[0],
       truckId: income.truckId ?? null,
@@ -106,7 +114,8 @@ export default function EditIncomeForm({
         {
           method: "PUT",
           body: JSON.stringify({
-            description: data.description,
+            clientId: data.clientId,
+            description: data.description.trim() || null,
             value: data.value,
             dateUtc: data.dateUtc,
             truckId: data.truckId === "none" ? null : data.truckId,
@@ -133,11 +142,15 @@ export default function EditIncomeForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <FieldGroup>
-        <Field>
-          <Label>Descripción</Label>
-          <Input {...register("description")} />
-          <FieldError errors={[errors.description]} />
-        </Field>
+        <IncomeClientFields
+          clientId={watch("clientId")}
+          onClientChange={(clientId) => setValue("clientId", clientId)}
+          savedClient={income.clientId ? { id: income.clientId, name: income.clientName ?? income.description } : undefined}
+          lockedClientName={income.receivableId ? income.receivableClientName ?? "Cliente de la cuenta" : undefined}
+          description={watch("description")}
+          onDescriptionChange={(description) => setValue("description", description)}
+          error={errors.description?.message}
+        />
 
         <Field>
           <Label>Valor</Label>

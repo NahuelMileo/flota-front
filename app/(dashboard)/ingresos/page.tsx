@@ -274,6 +274,7 @@ export default function IncomePage() {
             searchPlaceholder="Buscar ingreso..."
             csvFilename="ingresos"
             csvHeaders={[
+              { key: "clientName", label: "Cliente" },
               { key: "description", label: "Descripción" },
               { key: "value", label: "Valor" },
               { key: "truckLicensePlate", label: "Camión" },
