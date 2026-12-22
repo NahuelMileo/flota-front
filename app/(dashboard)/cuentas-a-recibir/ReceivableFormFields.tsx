@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ClientSelect } from "@/components/client-select";
 import { TruckSelectContent } from "@/components/truck-select";
 import type { TripForDate } from "@/hooks/use-trip-for-date";
 import { AutoTextarea } from "@/components/ui/auto-textarea";
@@ -91,6 +92,8 @@ type FieldsProps = {
   setValue: UseFormSetValue<ReceivableFormValues>;
   errors: FieldErrors<ReceivableFormValues>;
   clients: Client[];
+  /** El cliente que ya tenía la cuenta, por si se dio de baja. */
+  savedClient?: { id: string; name: string };
   /** Sin camiones no se pregunta el camión: ya viene dado (al completar un viaje). */
   trucks?: Truck[];
   tollAmount: number | undefined;
@@ -103,11 +106,11 @@ export function ReceivableFormFields({
   setValue,
   errors,
   clients,
+  savedClient,
   trucks,
   tollAmount,
   trip,
 }: FieldsProps) {
-  const clientItems = clients.map((c) => ({ label: c.name, value: c.id }));
   const truckItems = (trucks ?? []).map((t) => ({
     label: `${t.licensePlate}${t.model ? ` - ${t.model}` : ""}`,
     value: t.id,
@@ -134,24 +137,12 @@ export function ReceivableFormFields({
           name="clientId"
           control={control}
           render={({ field }) => (
-            <Select
-              items={clientItems}
-              value={field.value || ""}
-              onValueChange={field.onChange}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Seleccionar cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {clientItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            <ClientSelect
+              clients={clients}
+              savedClient={savedClient}
+              value={field.value}
+              onChange={field.onChange}
+            />
           )}
         />
         <FieldError errors={[errors.clientId]} />

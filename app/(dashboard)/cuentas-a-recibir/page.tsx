@@ -227,6 +227,7 @@ export default function ReceivablesPage() {
           onChange={setSelectedClientId}
           options={clients.map((c) => ({ label: c.name, value: c.id }))}
           allLabel="Todos"
+          searchable
         />
         <FilterSelect
           label="Camión"
