@@ -1,12 +1,10 @@
 "use client";
 
-import { Combobox } from "@/components/ui/combobox";
+import { ClientSelect } from "@/components/client-select";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useClients } from "@/hooks/use-clients";
-
-const NO_CLIENT = "none";
 
 /*
   Cliente (de la entidad Clientes) y detalle libre de un ingreso. Hace falta uno de los dos:
@@ -32,12 +30,6 @@ export function IncomeClientFields({
   error?: string;
 }) {
   const clients = useClients();
-  const options = [
-    { label: "Sin cliente", value: NO_CLIENT },
-    ...(savedClient && !clients.some((c) => c.id === savedClient.id) ? [savedClient] : [])
-      .concat(clients)
-      .map((c) => ({ label: c.name, value: c.id })),
-  ];
 
   return (
     <>
@@ -46,12 +38,12 @@ export function IncomeClientFields({
         {lockedClientName ? (
           <Input disabled value={lockedClientName} className="bg-muted cursor-not-allowed" />
         ) : (
-          <Combobox
-            options={options}
-            value={clientId ?? NO_CLIENT}
-            onValueChange={(value) => onClientChange(value === NO_CLIENT ? null : value)}
-            placeholder="Seleccionar cliente"
-            searchPlaceholder="Buscar cliente..."
+          <ClientSelect
+            allowNone
+            clients={clients}
+            savedClient={savedClient}
+            value={clientId}
+            onChange={onClientChange}
           />
         )}
       </Field>

@@ -92,6 +92,7 @@ export default function EditReceivableForm({
         setValue={setValue}
         errors={errors}
         clients={clients}
+        savedClient={{ id: receivable.clientId, name: receivable.clientName }}
         trucks={trucks}
         tollAmount={watch("tollAmount")}
         trip={trip}
