@@ -15,6 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { TruckPlateCell } from "@/components/truck-plate";
 
 export type Trip = {
   id: string;
@@ -74,8 +75,7 @@ export function getColumns(
       accessorKey: "truckLicensePlate",
       header: "Camión",
       cell: ({ row }) => {
-        const plate = row.getValue("truckLicensePlate") as string;
-        return <Badge variant="outline">{plate}</Badge>;
+        return <TruckPlateCell truckId={row.original.truckId} plate={row.getValue("truckLicensePlate") as string} />;
       },
     },
     {
