@@ -174,7 +174,7 @@ function SubmissionForm({ request, onDone }: { request: DrawerRequest; onDone: (
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={500}
-                placeholder={isReceipt ? "Ej: cargué 400 litros" : "Ej: cargué en Guarulhos"}
+                placeholder={isReceipt ? "Escribí un comentario" : "Ej: cargué en Guarulhos"}
               />
             </div>
           </>
