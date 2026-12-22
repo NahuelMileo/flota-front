@@ -2,18 +2,8 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, Eye } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { Pencil, Eye } from "lucide-react";
+import { DeleteTripButton } from "@/components/delete-trip-button";
 import { Badge } from "@/components/ui/badge";
 import { TruckPlateCell } from "@/components/truck-plate";
 
@@ -50,7 +40,7 @@ const tripStatusColorMap: Record<string, string> = {
 export function getColumns(
   onView: (trip: Trip) => void,
   onEdit: (trip: Trip) => void,
-  onDelete: (trip: Trip) => void,
+  onDeleted: (trip: Trip) => void,
 ): ColumnDef<Trip>[] {
   return [
     {
@@ -124,40 +114,7 @@ export function getColumns(
               <Pencil className="h-4 w-4" />
             </Button>
 
-            <AlertDialog>
-              <AlertDialogTrigger
-                render={
-                  <Button variant="ghost" size="icon" aria-label="Eliminar viaje">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                }
-              />
-              <AlertDialogContent size="sm">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>¿Eliminar viaje?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Esta acción no se puede deshacer. Se eliminará el viaje de{" "}
-                    <span className="font-medium text-foreground">
-                      {trip.origin}
-                    </span>{" "}
-                    a{" "}
-                    <span className="font-medium text-foreground">
-                      {trip.destination}
-                    </span>{" "}
-                    de tu registro.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction
-                    variant="destructive"
-                    onClick={() => onDelete(trip)}
-                  >
-                    Eliminar
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <DeleteTripButton trip={trip} onDeleted={() => onDeleted(trip)} />
           </div>
         );
       },

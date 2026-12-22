@@ -9,20 +9,19 @@ import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DeleteTripButton } from "@/components/delete-trip-button";
 import { ConfirmDeleteAction } from "@/components/confirm-delete-action";
 import { ExpenseDeleteFooter } from "@/components/expense-delete-footer";
 import { deleteExpense } from "@/lib/driver-salary";
 import { ArrowLeft, Edit2, Trash2, Pencil } from "lucide-react";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   Sheet,
@@ -189,20 +188,6 @@ export default function TripDetailPage() {
 
     loadData();
   }, [tripId, router]);
-
-  const handleDelete = async () => {
-    try {
-      const res = await fetchWithAuth(
-        `/api/trips/${tripId}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || e.title || "Error al eliminar viaje"); }
-      toast.success("Viaje eliminado");
-      router.push("/trips");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al eliminar viaje");
-    }
-  };
 
   const handleUpdateSuccess = (updated: Trip) => {
     setTrip(prev => prev ? { ...prev, ...updated } : null);
@@ -414,32 +399,7 @@ export default function TripDetailPage() {
           >
             <Edit2 className="h-4 w-4" />
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger
-              render={
-                <Button variant="outline" size="icon" aria-label="Eliminar viaje">
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              }
-            />
-            <AlertDialogContent size="sm">
-              <AlertDialogHeader>
-                <AlertDialogTitle>¿Eliminar viaje?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Esta acción no se puede deshacer. Se eliminará todo el registro del viaje.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  onClick={handleDelete}
-                >
-                  Eliminar
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <DeleteTripButton trip={trip} variant="outline" onDeleted={() => router.push("/trips")} />
         </div>
       </div>
 
