@@ -8,12 +8,12 @@ import type { Receivable } from "@/types/receivable";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { useTripForDate } from "@/hooks/use-trip-for-date";
 import {
   ReceivableFormFields,
   receivableSchema,
   toReceivableBody,
   todayIso,
-  useActiveTrip,
   type ReceivableFormValues,
 } from "./ReceivableFormFields";
 
@@ -26,8 +26,6 @@ export default function AddReceivableForm({
   trucks: Truck[];
   onSuccess: (receivable: Receivable) => void;
 }) {
-  const { activeTrip, setActiveTrip, fetchActiveTrip } = useActiveTrip(true);
-
   const {
     register,
     handleSubmit,
@@ -47,13 +45,16 @@ export default function AddReceivableForm({
     },
   });
 
+  // El viaje del camión en la fecha de la cuenta, no el que está en curso hoy.
+  const trip = useTripForDate(watch("truckId"), watch("dateUtc"));
+
   async function onSubmit(data: ReceivableFormValues) {
     try {
       const res = await fetchWithAuth(`/api/receivables`, {
         method: "POST",
         body: JSON.stringify({
           ...toReceivableBody(data),
-          tripId: activeTrip?.id ?? null,
+          tripId: trip?.id ?? null,
         }),
       });
       if (!res.ok) {
@@ -77,13 +78,7 @@ export default function AddReceivableForm({
         clients={clients}
         trucks={trucks}
         tollAmount={watch("tollAmount")}
-        activeTrip={activeTrip}
-        onTruckChange={(truckId) => {
-          // Limpiar antes de refetchear: si se envía el form mientras el fetch está en
-          // curso, no debe quedar pegado el viaje del camión anterior.
-          setActiveTrip(null);
-          fetchActiveTrip(truckId);
-        }}
+        trip={trip}
       />
 
       <SheetFormActions submitLabel="Crear cuenta a recibir" isSubmitting={isSubmitting} />

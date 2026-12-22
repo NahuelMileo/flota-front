@@ -8,11 +8,11 @@ import type { Receivable } from "@/types/receivable";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { useTripForEdit } from "@/hooks/use-trip-for-edit";
 import {
   ReceivableFormFields,
   receivableSchema,
   toReceivableBody,
-  useActiveTrip,
   type ReceivableFormValues,
 } from "./ReceivableFormFields";
 
@@ -27,10 +27,6 @@ export default function EditReceivableForm({
   trucks: Truck[];
   onSuccess: (receivable: Receivable) => void;
 }) {
-  // En edición la cuenta ya tiene (o no) su viaje: no se vuelve a sugerir el activo,
-  // que podría ser otro distinto del que se vinculó al crearla.
-  const { activeTrip, setActiveTrip, fetchActiveTrip } = useActiveTrip(false);
-
   const {
     register,
     handleSubmit,
@@ -55,13 +51,19 @@ export default function EditReceivableForm({
     },
   });
 
+  const { tripId, trip } = useTripForEdit(
+    { tripId: receivable.tripId, truckId: receivable.truckId, date: receivable.dateUtc.split("T")[0] },
+    watch("truckId"),
+    watch("dateUtc"),
+  );
+
   async function onSubmit(data: ReceivableFormValues) {
     try {
       const res = await fetchWithAuth(`/api/receivables/${receivable.id}`, {
         method: "PUT",
         body: JSON.stringify({
           ...toReceivableBody(data),
-          tripId: receivable.tripId,
+          tripId,
         }),
       });
       if (!res.ok) {
@@ -92,11 +94,7 @@ export default function EditReceivableForm({
         clients={clients}
         trucks={trucks}
         tollAmount={watch("tollAmount")}
-        activeTrip={activeTrip}
-        onTruckChange={(truckId) => {
-          setActiveTrip(null);
-          fetchActiveTrip(truckId);
-        }}
+        trip={trip}
       />
 
       <SheetFormActions submitLabel="Guardar cambios" isSubmitting={isSubmitting} />
