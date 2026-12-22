@@ -38,7 +38,8 @@ interface DataTableProps<TData, TValue> {
   emptyMessage?: string
   searchPlaceholder?: string
   csvFilename?: string
-  csvHeaders?: { key: keyof TData; label: string }[]
+  /** `format` traduce valores que la API manda en crudo, como los nombres de un enum. */
+  csvHeaders?: { key: keyof TData; label: string; format?: (row: TData) => string }[]
   /** Orden inicial de la tabla, para listados que tienen un orden natural (una fecha). */
   initialSorting?: SortingState
   toolbarAction?: ReactNode
@@ -216,7 +217,7 @@ export function DataTable<TData, TValue>({
       ...filteredRows.map((row) =>
         headers
           .map((h) => {
-            const val = (row.original as Record<string, unknown>)[h.key as string]
+            const val = h.format ? h.format(row.original) : (row.original as Record<string, unknown>)[h.key as string]
             const str = val == null ? "" : String(val)
             return str.includes(",") ? `"${str}"` : str
           })

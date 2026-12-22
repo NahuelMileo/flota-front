@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { fetchWithAuth } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { TruckColorsProvider } from "@/components/truck-plate";
-import { getColumns, Income, normalizeIncomeType } from "./columns";
+import { INCOME_TYPE_OPTIONS, incomeTypeLabel, normalizeIncomeType } from "@/lib/income-type";
+import { getColumns, Income } from "./columns";
 import { TotalLine } from "@/components/total-line";
 import { IncomeByTruckChart } from "@/components/income-by-truck-chart";
 import { useDateFilter } from "@/context/date-filter-context";
@@ -28,11 +29,6 @@ import type { ExpenseCategory } from "@/types/expense-category";
 import { FilterSelect } from "@/components/filter-select";
 import { useRetained } from "@/hooks/use-retained";
 
-
-const incomeTypeOptions = [
-  { label: "Flete", value: "1" },
-  { label: "Otro", value: "2" },
-];
 
 export default function IncomePage() {
   const [incomes, setIncomes] = useState<Income[]>([]);
@@ -202,7 +198,7 @@ export default function IncomePage() {
           icon={Tag}
           value={selectedTypeFilter}
           onChange={setSelectedTypeFilter}
-          options={incomeTypeOptions}
+          options={INCOME_TYPE_OPTIONS}
           allLabel="Todos"
         />
         <Sheet open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -279,7 +275,7 @@ export default function IncomePage() {
               { key: "value", label: "Valor" },
               { key: "truckLicensePlate", label: "Camión" },
               { key: "dateUtc", label: "Fecha" },
-              { key: "type", label: "Tipo" },
+              { key: "type", label: "Tipo", format: (i) => incomeTypeLabel(i.type) },
             ]}
           />
         </TruckColorsProvider>

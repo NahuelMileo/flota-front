@@ -19,7 +19,8 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Income, normalizeIncomeType } from "./columns";
+import { INCOME_TYPE_OPTIONS, normalizeIncomeType } from "@/lib/income-type";
+import { Income } from "./columns";
 import type { Expense } from "@/app/(dashboard)/egresos/columns";
 import { fetchDriverSalary } from "@/lib/driver-salary";
 import { IncomeClientFields } from "@/components/income-client-fields";
@@ -34,7 +35,7 @@ const incomeSchema = z.object({
   value: z.number().positive("El valor debe ser mayor a 0"),
   dateUtc: z.string().min(1, "La fecha es requerida"),
   truckId: z.string().nullable(),
-  type: z.enum(["1", "2"]),
+  type: z.enum(["1", "2", "3"]),
   currency: z.enum(["USD", "BRL", "UYU"]),
 }).refine((data) => data.clientId || data.description.trim(), {
   message: "Elegí un cliente o escribí un detalle",
@@ -42,11 +43,6 @@ const incomeSchema = z.object({
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
-
-const incomeTypeItems = [
-  { label: "Flete", value: "1" },
-  { label: "Otro", value: "2" },
-];
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -213,7 +209,7 @@ export default function EditIncomeForm({
             control={control}
             render={({ field }) => (
               <Select
-                items={incomeTypeItems}
+                items={INCOME_TYPE_OPTIONS}
                 value={field.value}
                 onValueChange={(value) => field.onChange(value ?? "1")}
               >
@@ -222,7 +218,7 @@ export default function EditIncomeForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {incomeTypeItems.map((item) => (
+                    {INCOME_TYPE_OPTIONS.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
                       </SelectItem>

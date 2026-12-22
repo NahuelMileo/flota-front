@@ -106,17 +106,17 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Ingresos (`/ingresos`)
 
-- Filtros: por camión, por tipo (Flete / Otro)
+- Filtros: por camión, por tipo (Flete / Diarias / Otro)
 - Total con `TotalLine` (cifra, conteo y variación %) — sin card
 - Gráfico: ingresos por camión (barras, ordenado desc, "Sin asignar" para sin camión)
 - Tabla: Cliente / detalle (`incomeLabel`), Valor (en moneda de visualización), Moneda original (badge), Camión (matrícula con el color del camión, ver `components/truck-plate.tsx`), Fecha, Tipo (badge), Acciones
-- Alta: cliente (selector de la entidad Clientes) y detalle libre — hace falta uno de los dos (`IncomeClientFields`); sin detalle el back guarda el nombre del cliente —, valor, fecha, camión (opcional), tipo (Flete/Otro), moneda (BRL/USD/UYU) → POST `/api/incomes`
-  - Si tipo = Flete: opción de crear egreso de salario para chofer (default 15%, configurable 0-100%)
+- Alta: cliente (selector de la entidad Clientes) y detalle libre — hace falta uno de los dos (`IncomeClientFields`); sin detalle el back guarda el nombre del cliente —, valor, fecha, camión (opcional), tipo (Flete/Diarias/Otro), moneda (BRL/USD/UYU) → POST `/api/incomes`
+  - Si tipo = Flete o Diarias: opción de crear egreso de salario para chofer (default 15%, configurable 0-100%)
 - Edición: mismos campos pre-cargados → PUT `/api/incomes/{id}`
 - Eliminación: AlertDialog → DELETE `/api/incomes/{id}`
 - Exportar CSV: `incomes.csv` (descripción, valor, camión, fecha, tipo)
 - Filtro por mes/año del contexto global
-- **Enum normalización:** API devuelve `type` como string (`"Freight"`, `"Other"`); usar `normalizeIncomeType()` de `columns.tsx` para mapear a `"1"`/`"2"` en formularios y filtros
+- **Enum normalización:** API devuelve `type` como string (`"Freight"`, `"Detention"` = diarias, `"Other"`). Opciones, etiquetas y `normalizeIncomeType()` viven en `lib/income-type.ts`; en tablas usar `IncomeTypeBadge`
 
 ---
 

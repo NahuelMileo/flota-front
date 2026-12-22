@@ -10,7 +10,7 @@ const NO_CLIENT = "none";
 
 /*
   Cliente (de la entidad Clientes) y detalle libre de un ingreso. Hace falta uno de los dos:
-  "BBM" + "Diarias", solo "BBM", o solo "Venta de chatarra".
+  "BBM" + "Carga de soja", solo "BBM", o solo "Venta de chatarra".
 */
 export function IncomeClientFields({
   clientId,
@@ -61,7 +61,7 @@ export function IncomeClientFields({
         <Input
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}
-          placeholder="Ej. Diarias"
+          placeholder="Ej. Carga de soja"
         />
         <FieldDescription>Opcional si elegís un cliente.</FieldDescription>
         <FieldError errors={error ? [{ message: error }] : []} />

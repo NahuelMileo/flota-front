@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { TruckSelectContent } from "@/components/truck-select";
 import { fetchWithAuth } from "@/lib/api";
+import { INCOME_TYPE_OPTIONS } from "@/lib/income-type";
 import type { Truck } from "@/types/truck";
 import type { ExpenseCategory } from "@/types/expense-category";
 import { ExpenseCategorySelect } from "@/components/expense-category-select";
@@ -37,7 +38,7 @@ const incomeSchema = z.object({
   value: z.number().positive("El valor debe ser mayor a 0"),
   dateUtc: z.string().min(1, "La fecha es requerida"),
   truckId: z.string().nullable(),
-  type: z.enum(["1", "2"]),
+  type: z.enum(["1", "2", "3"]),
   currency: z.enum(["USD", "BRL", "UYU"]),
 }).refine((data) => data.clientId || data.description.trim(), {
   message: "Elegí un cliente o escribí un detalle",
@@ -45,11 +46,6 @@ const incomeSchema = z.object({
 });
 
 type IncomeFormValues = z.infer<typeof incomeSchema>;
-
-const incomeTypeItems = [
-  { label: "Flete", value: "1" },
-  { label: "Otro", value: "2" },
-];
 
 const currencyItems = [
   { label: "BRL — Real brasileño", value: "BRL" },
@@ -116,10 +112,11 @@ export default function AddIncomeForm({
   // El viaje del camión en la fecha del ingreso, no el que está en curso hoy.
   const activeTrip = useTripForDate(tripId ? null : watch("truckId"), watch("dateUtc"));
   const currentType = watch("type");
-  const isFlete = currentType === "1";
+  // El chofer también cobra su porcentaje de las diarias.
+  const allowsDriverSalary = currentType !== "2";
 
   async function onSubmit(data: IncomeFormValues) {
-    const withDriverSalary = createDriverExpense && isFlete;
+    const withDriverSalary = createDriverExpense && allowsDriverSalary;
     if (withDriverSalary) {
       if (driverPercentage <= 0 || driverPercentage > 100) {
         setDriverPercentageError("Debe ser mayor a 0 y hasta 100");
@@ -241,7 +238,7 @@ export default function AddIncomeForm({
           control={control}
           render={({ field }) => (
             <Select
-              items={incomeTypeItems}
+              items={INCOME_TYPE_OPTIONS}
               value={field.value}
               onValueChange={(value) => field.onChange(value ?? "1")}
             >
@@ -250,7 +247,7 @@ export default function AddIncomeForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {incomeTypeItems.map((item) => (
+                  {INCOME_TYPE_OPTIONS.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
                     </SelectItem>
@@ -285,7 +282,7 @@ export default function AddIncomeForm({
             </Select>
           )}
         />
-        {isFlete && (
+        {allowsDriverSalary && (
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Checkbox
