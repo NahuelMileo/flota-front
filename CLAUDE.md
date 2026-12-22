@@ -155,7 +155,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
   - Tipear el flete precarga el 70/30 de lo que queda sin el peaje, editable
   - Tipear adelanto, saldo o peaje recalcula el flete como la suma de los tres: se puede dejar el flete vacío y cargar las partes
   - zod valida que adelanto + saldo + peaje sumen el flete, igual que el back
-- El form vincula el viaje del camión **en la fecha de la cuenta**, nunca el que está en curso hoy (`useTripForDate` → `GET /api/trips/active?truckId=&date=`, igual que ingresos y egresos). Si no hay viaje ese día queda sin viaje. Al editar una cuenta o un ingreso se conserva el viaje que tenía salvo que cambie el camión o la fecha (`useTripForEdit`); un ingreso que es cobro de una cuenta no cambia de viaje por la fecha
+- El form vincula el viaje del camión **en la fecha de la cuenta**, nunca el que está en curso hoy (`useTripForDate` → `GET /api/trips/active?truckId=&date=`, igual que ingresos y egresos). Si no hay viaje ese día queda sin viaje. Al editar una cuenta, un ingreso, un egreso o un mantenimiento se conserva el viaje que tenía salvo que cambie el camión o la fecha (`useTripForEdit`); un ingreso que es cobro de una cuenta no cambia de viaje por la fecha
 - Eliminación: AlertDialog que avisa cuántos cobros se borran junto con la cuenta → DELETE `/api/receivables/{id}`
 - Exportar CSV: `cuentas-a-recibir.csv`
 - Los montos por ítem se muestran en la moneda del registro; los totales, en la moneda de visualización
