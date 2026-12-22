@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { fetchWithAuth } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
+import { TruckColorsProvider } from "@/components/truck-plate";
 import { getColumns, Trip } from "./columns";
 import { useRealtimeEvent } from "@/context/realtime-context";
 import { useDateFilter } from "@/context/date-filter-context";
@@ -222,12 +223,14 @@ export default function TripsPage() {
       {isLoading ? (
         <DataTableSkeleton columns={7} />
       ) : (
-        <DataTable
-          columns={columns}
-          data={filteredTrips}
-          emptyMessage="No hay viajes para el período seleccionado."
-          searchPlaceholder="Buscar viaje..."
-        />
+        <TruckColorsProvider trucks={trucks}>
+          <DataTable
+            columns={columns}
+            data={filteredTrips}
+            emptyMessage="No hay viajes para el período seleccionado."
+            searchPlaceholder="Buscar viaje..."
+          />
+        </TruckColorsProvider>
       )}
     </div>
   );
