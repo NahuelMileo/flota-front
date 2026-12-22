@@ -21,6 +21,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/ingresos": "Ingresos",
   "/egresos": "Egresos",
   "/costos": "Costos fijos",
+  "/costos-nuevo": "Costos fijos (prototipo)",
   "/vencimientos": "Vencimientos",
   "/clientes": "Clientes",
   "/configuracion": "Configuración",

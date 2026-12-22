@@ -65,6 +65,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           { title: "Ingresos", url: "/ingresos", icon: <DollarSign /> },
           { title: "Egresos", url: "/egresos", icon: <BanknoteArrowDown /> },
           { title: "Costos fijos", url: "/costos", icon: <ReceiptIcon /> },
+          { title: "Costos (prototipo)", url: "/costos-nuevo", icon: <ReceiptIcon /> },
         ],
       },
       {
