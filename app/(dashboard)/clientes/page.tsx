@@ -15,6 +15,7 @@ import { getColumns } from "./columns"
 import { toast } from "sonner"
 import { fetchWithAuth } from "@/lib/api"
 import { ClientForm, type ClientFormValues } from "@/components/client-form"
+import { ClientPaymentTerms } from "@/components/client-payment-terms"
 import type { Client, ClientListResponse } from "@/types/client"
 import { useRetained } from "@/hooks/use-retained"
 
@@ -140,20 +141,22 @@ export default function ClientsPage() {
     <div className="p-4 md:p-6 flex flex-col gap-4">
       {/* Edit sheet */}
       <Sheet open={!!editingClient} onOpenChange={(open) => !open && setEditingClient(null)}>
-        <SheetContent>
+        <SheetContent className="overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Editar cliente</SheetTitle>
-            <SheetDescription>Modificá el nombre del cliente.</SheetDescription>
+            <SheetDescription>Modificá el nombre y cómo te paga.</SheetDescription>
           </SheetHeader>
-          <div className="px-4">
+          <div className="px-4 pb-6">
             {shownClient && (
-              <ClientForm
-                key={shownClient.id}
-                defaultValues={shownClient}
-                onSubmit={handleEditClient}
-                isSubmitting={isUpdating}
-                submitLabel="Guardar cambios"
-              />
+              <div key={shownClient.id} className="space-y-6">
+                <ClientForm
+                  defaultValues={shownClient}
+                  onSubmit={handleEditClient}
+                  isSubmitting={isUpdating}
+                  submitLabel="Guardar nombre"
+                />
+                <ClientPaymentTerms clientId={shownClient.id} />
+              </div>
             )}
           </div>
         </SheetContent>
@@ -175,7 +178,7 @@ export default function ClientsPage() {
               <SheetContent>
                 <SheetHeader>
                   <SheetTitle>Agregar cliente</SheetTitle>
-                  <SheetDescription>Agrega un cliente a tu empresa.</SheetDescription>
+                  <SheetDescription>Después, al editarlo, podés cargar sus formas de cobro.</SheetDescription>
                 </SheetHeader>
                 <div className="px-4">
                   <ClientForm

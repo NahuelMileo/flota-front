@@ -19,13 +19,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatCurrency, formatCurrency2, formatDate, DisplayCurrency } from "@/lib/format";
 import { readableTextColor } from "@/lib/color-contrast";
-import { todayIso } from "./ReceivableFormFields";
+import { sumMoney } from "@/lib/payment-terms";
+import { parseMoney, todayIso } from "./receivable-schema";
 import {
-  RECEIVABLE_ITEM_LABELS,
   RECEIVABLE_STATUS_LABELS,
   type Receivable,
-  type ReceivableItemKind,
-  type ReceivableItemStatus,
+  type ReceivablePayment,
+  type ReceivableStatus,
 } from "@/types/receivable";
 
 /**
@@ -37,153 +37,190 @@ import {
  */
 export const CollectingReceivableContext = createContext<string | null>(null);
 
-/** Clases de la pastilla según el estado del ítem. */
-function itemClasses(status: ReceivableItemStatus) {
-  return status === "Collected"
-    ? "bg-green-600 text-white hover:bg-green-700"
-    : "bg-red-600 text-white hover:bg-red-700";
-}
+/** Clases de la pastilla según el estado del cobro. */
+const PAYMENT_CLASSES: Record<ReceivableStatus, string> = {
+  Collected: "bg-green-600 text-white hover:bg-green-700",
+  Partial: "bg-warning-surface text-foreground ring-1 ring-inset ring-warning-border",
+  Pending: "bg-red-600 text-white hover:bg-red-700",
+};
+
+export type CollectInput = { amount: number; dateUtc: string };
+
+type PaymentActions = {
+  onCollect: (receivable: Receivable, payment: ReceivablePayment, input: CollectInput) => void;
+  onUndoCollect: (receivable: Receivable, payment: ReceivablePayment, incomeId: string) => void;
+};
 
 function displayValue(receivable: Receivable, currency: DisplayCurrency): number {
-  if (currency === "USD") return receivable.valueUSD ?? receivable.totalAmount;
-  if (currency === "UYU") return receivable.valueUYU ?? receivable.totalAmount;
-  return receivable.valueBRL ?? receivable.totalAmount;
+  if (currency === "USD") return receivable.valueUSD ?? receivable.netValue;
+  if (currency === "UYU") return receivable.valueUYU ?? receivable.netValue;
+  return receivable.valueBRL ?? receivable.netValue;
 }
 
-function AmountCell({
+function PaymentPill({
   receivable,
-  kind,
+  payment,
   onCollect,
   onUndoCollect,
-}: {
-  receivable: Receivable;
-  kind: ReceivableItemKind;
-  onCollect: (receivable: Receivable, kind: ReceivableItemKind, dateUtc: string) => void;
-  onUndoCollect: (receivable: Receivable, kind: ReceivableItemKind) => void;
-}) {
-  const [collectDate, setCollectDate] = useState(todayIso);
+}: { receivable: Receivable; payment: ReceivablePayment } & PaymentActions) {
   /*
     El diálogo se controla desde acá porque AlertDialogAction es un botón común, no un
-    Close: antes se cerraba de casualidad, porque cobrar reemplazaba el árbol entero de la
-    celda y se llevaba el diálogo puesto. Ahora el nodo sobrevive (que es lo que permite
-    animar), así que hay que cerrarlo a mano.
+    Close, y la pastilla sobrevive al cobro (que es lo que permite animar el color).
   */
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [amountInput, setAmountInput] = useState("");
+  const [collectDate, setCollectDate] = useState(todayIso);
   const isBusy = useContext(CollectingReceivableContext) === receivable.id;
 
-  const item = receivable.items.find((i) => i.kind === kind);
-  if (!item || item.status === "NotApplicable") return null;
+  const { concept, status, collections, pendingAmount } = payment;
+  const money = (value: number) => formatCurrency2(value, receivable.currency as DisplayCurrency);
+  const lastCollection = collections.at(-1);
+  const fieldId = `collect-${payment.id}`;
 
-  const isCollected = item.status === "Collected";
-  const amount = formatCurrency2(item.amount, receivable.currency as DisplayCurrency);
-  const label = RECEIVABLE_ITEM_LABELS[kind];
-  const colors = itemClasses(item.status);
+  const amount = parseMoney(amountInput);
+  const isValid = amount !== undefined && amount > 0 && amount <= pendingAmount && !!collectDate;
+  const left = isValid ? sumMoney([pendingAmount, -amount]) : 0;
+
+  function openDialog(open: boolean) {
+    if (open) {
+      setAmountInput(String(pendingAmount));
+      setCollectDate(todayIso());
+    }
+    setIsDialogOpen(open);
+  }
+
+  function undo(incomeId: string) {
+    setIsDialogOpen(false);
+    onUndoCollect(receivable, payment, incomeId);
+  }
 
   /*
-    Mientras viaja el pedido la celda queda deshabilitada pero **no** se apaga: un
-    `opacity-60` sobre el rojo pleno se lee como un flash blanco justo antes de que arranque
-    la transición de color, y encima salta de golpe porque opacity no transiciona acá. El
-    acuse de recibo ya lo dan el diálogo cerrándose y el color cambiando.
-
-    Un solo botón para los dos estados, y adentro del diálogo se decide qué se pregunta.
-    Antes eran dos árboles distintos y cada cobro montaba un botón nuevo: el rojo→verde no
-    tenía desde dónde transicionar y la fecha aparecía de golpe, empujando la fila. Siendo
-    el mismo nodo, el color transiciona solo y la fecha puede abrirse y cerrarse.
+    Un solo botón para todos los estados: si cada uno montara el suyo, el rojo→verde no
+    tendría desde dónde transicionar. Mientras viaja el pedido queda deshabilitado pero no
+    se apaga: un opacity sobre el color pleno se lee como un flash.
   */
   return (
-    <AlertDialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+    <AlertDialog open={isDialogOpen} onOpenChange={openDialog}>
       <AlertDialogTrigger
         render={
           <button
             type="button"
             disabled={isBusy}
             aria-label={
-              isCollected ? `${label} cobrado, deshacer cobro` : `Cobrar ${label.toLowerCase()}`
+              status === "Collected"
+                ? `${concept}, ${money(payment.amount)} cobrado. Deshacer cobro`
+                : `Cobrar ${concept}, faltan ${money(pendingAmount)}`
             }
-            className={`block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left font-semibold tabular-nums transition-[background-color,color,transform] duration-(--dur-base) ease-emphasis active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-wait ${colors}`}
+            className={`min-w-28 cursor-pointer rounded-md px-2.5 py-1.5 text-left font-semibold whitespace-nowrap tabular-nums transition-[background-color,color,transform] duration-(--dur-base) ease-emphasis active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-wait ${PAYMENT_CLASSES[status]}`}
           >
-            {amount}
-            {/*
-              La fecha de cobro se desliza hacia abajo en lugar de aparecer: lo que crece
-              es la altura real, así que la fila y la tabla acompañan el movimiento en vez
-              de pegar el salto. `initial={false}` para que al cargar la grilla las celdas
-              ya cobradas no se abran todas de una.
-            */}
+            <span className="block max-w-40 truncate text-xs font-normal">{concept}</span>
+            {money(payment.amount)}
+            {/* La fecha se desliza: crece la altura real y la fila acompaña. `initial={false}`
+                para que al cargar la grilla no se abran todas de una. */}
             <AnimatePresence initial={false}>
-              {isCollected && item.collectedAt && (
+              {status === "Collected" && lastCollection && (
                 <motion.span
                   key="collected-at"
                   initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 0.7 }}
+                  animate={{ height: "auto", opacity: 0.9 }}
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-                  className="block overflow-hidden text-xs font-normal tabular-nums"
+                  className="block overflow-hidden text-xs font-normal"
                 >
-                  {formatDate(item.collectedAt)}
+                  {formatDate(lastCollection.dateUtc)}
                 </motion.span>
               )}
             </AnimatePresence>
-            {!isCollected && item.dueOn && (
-              <span className="block text-xs font-normal tabular-nums opacity-90">
-                {item.dueOn < todayIso() ? "Atrasado, era el" : "Para el"} {formatDate(item.dueOn)}
+            {status === "Partial" && (
+              <span className="block text-xs font-normal">Faltan {money(pendingAmount)}</span>
+            )}
+            {status !== "Collected" && payment.dueOn && (
+              <span className="block text-xs font-normal">
+                {payment.isOverdue ? "Atrasado, era el" : "Para el"} {formatDate(payment.dueOn)}
               </span>
             )}
           </button>
         }
       />
       <AlertDialogContent size="sm">
-        {isCollected ? (
+        {status === "Collected" ? (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>¿Deshacer el cobro?</AlertDialogTitle>
+              <AlertDialogTitle>
+                {collections.length === 1 ? "¿Deshacer el cobro?" : `Cobros de ${concept}`}
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                Se eliminará el ingreso de{" "}
-                <span className="font-medium text-foreground">{amount}</span> generado por el{" "}
-                {label.toLowerCase()} de {receivable.clientName}, y el ítem volverá a figurar como
-                no cobrado.
+                {collections.length === 1 ? (
+                  <>
+                    Se eliminará el ingreso de{" "}
+                    <span className="font-medium text-foreground">{money(collections[0].amount)}</span> de{" "}
+                    {receivable.clientName}, y {concept} volverá a figurar como pendiente.
+                  </>
+                ) : (
+                  "Al deshacer uno se elimina su ingreso y esa parte vuelve a quedar pendiente."
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => {
-                  setIsDialogOpen(false);
-                  onUndoCollect(receivable, kind);
-                }}
-              >
-                Deshacer cobro
-              </AlertDialogAction>
+            {collections.length > 1 && <CollectionList payment={payment} money={money} onUndo={undo} />}
+            <AlertDialogFooter className={collections.length > 1 ? "grid-cols-1!" : undefined}>
+              <AlertDialogCancel>{collections.length === 1 ? "Cancelar" : "Cerrar"}</AlertDialogCancel>
+              {collections.length === 1 && (
+                <AlertDialogAction variant="destructive" onClick={() => undo(collections[0].incomeId)}>
+                  Deshacer cobro
+                </AlertDialogAction>
+              )}
             </AlertDialogFooter>
           </>
         ) : (
           <>
             <AlertDialogHeader>
-              <AlertDialogTitle>Cobrar {label.toLowerCase()}</AlertDialogTitle>
+              <AlertDialogTitle>Cobrar {concept}</AlertDialogTitle>
               <AlertDialogDescription>
-                Se registrará un ingreso de{" "}
-                <span className="font-medium text-foreground">{amount}</span> de{" "}
-                {receivable.clientName} ({receivable.truckLicensePlate}).
+                Se registrará un ingreso de {receivable.clientName} ({receivable.truckLicensePlate}).
               </AlertDialogDescription>
             </AlertDialogHeader>
-            {/* La fecha se pregunta al cobrar en vez de asumir hoy: los cobros suelen
-                cargarse unos días después de que entró la plata. */}
-            <div className="px-4">
-              <Label htmlFor={`collect-date-${receivable.id}-${kind}`}>Fecha de cobro</Label>
-              <Input
-                id={`collect-date-${receivable.id}-${kind}`}
-                type="date"
-                value={collectDate}
-                onChange={(e) => setCollectDate(e.target.value)}
-                className="mt-1"
-              />
+            {collections.length > 0 && <CollectionList payment={payment} money={money} onUndo={undo} />}
+            {/* Monto y fecha reales: lo que entró puede ser menos de lo pactado, y suele
+                cargarse unos días después. */}
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor={`${fieldId}-amount`}>Monto que entró</Label>
+                <Input
+                  id={`${fieldId}-amount`}
+                  type="number"
+                  step="0.01"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  aria-describedby={`${fieldId}-hint`}
+                  className="mt-1"
+                />
+                <p id={`${fieldId}-hint`} className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  {amount !== undefined && amount > pendingAmount
+                    ? `Es más de lo pendiente (${money(pendingAmount)}). Si se pactó más, editá la cuenta.`
+                    : left > 0
+                      ? `Quedan ${money(left)} pendientes.`
+                      : `Pendiente: ${money(pendingAmount)}`}
+                </p>
+              </div>
+              <div>
+                <Label htmlFor={`${fieldId}-date`}>Fecha de cobro</Label>
+                <Input
+                  id={`${fieldId}-date`}
+                  type="date"
+                  value={collectDate}
+                  onChange={(e) => setCollectDate(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
             </div>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
+                disabled={!isValid}
                 onClick={() => {
+                  if (!isValid) return;
                   setIsDialogOpen(false);
-                  onCollect(receivable, kind, collectDate);
+                  onCollect(receivable, payment, { amount, dateUtc: collectDate });
                 }}
               >
                 Cobrar
@@ -196,27 +233,45 @@ function AmountCell({
   );
 }
 
+function CollectionList({
+  payment,
+  money,
+  onUndo,
+}: {
+  payment: ReceivablePayment;
+  money: (value: number) => string;
+  onUndo: (incomeId: string) => void;
+}) {
+  return (
+    <ul className="divide-y border-y text-sm">
+      {payment.collections.map((c) => (
+        <li key={c.incomeId} className="flex items-center justify-between gap-2 py-1.5 tabular-nums">
+          <span>
+            <span className="font-medium">{money(c.amount)}</span>{" "}
+            <span className="text-muted-foreground">el {formatDate(c.dateUtc)}</span>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Deshacer el cobro de ${money(c.amount)}`}
+            className="text-destructive"
+            onClick={() => onUndo(c.incomeId)}
+          >
+            Deshacer
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function getColumns(
   onEdit: (receivable: Receivable) => void,
   onDelete: (receivable: Receivable) => void,
-  onCollect: (receivable: Receivable, kind: ReceivableItemKind, dateUtc: string) => void,
-  onUndoCollect: (receivable: Receivable, kind: ReceivableItemKind) => void,
+  { onCollect, onUndoCollect }: PaymentActions,
   displayCurrency: DisplayCurrency = "BRL",
 ): ColumnDef<Receivable>[] {
-  const itemColumn = (id: string, header: string, kind: ReceivableItemKind): ColumnDef<Receivable> => ({
-    id,
-    header,
-    enableSorting: false,
-    cell: ({ row }) => (
-      <AmountCell
-        receivable={row.original}
-        kind={kind}
-        onCollect={onCollect}
-        onUndoCollect={onUndoCollect}
-      />
-    ),
-  });
-
   return [
     {
       accessorKey: "dateUtc",
@@ -243,11 +298,36 @@ export function getColumns(
       accessorKey: "clientName",
       header: "Cliente",
     },
-    itemColumn("advance", "Adelanto", "Advance"),
-    itemColumn("balance", "Saldo", "Balance"),
-    itemColumn("toll", "Peaje", "Toll"),
     {
-      accessorKey: "totalAmount",
+      id: "payments",
+      header: "Cobros",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-1.5 md:min-w-60">
+          {row.original.payments.map((payment) => (
+            <PaymentPill
+              key={payment.id}
+              receivable={row.original}
+              payment={payment}
+              onCollect={onCollect}
+              onUndoCollect={onUndoCollect}
+            />
+          ))}
+          {/* No es un botón ni lleva color de estado: un descuento no se cobra. */}
+          {row.original.discounts.map((discount, i) => (
+            <div
+              key={i}
+              className="min-w-28 rounded-md border border-dashed px-2.5 py-1.5 font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
+            >
+              <span className="block max-w-40 truncate text-xs font-normal">Descuento: {discount.concept}</span>
+              −{formatCurrency2(discount.amount, row.original.currency as DisplayCurrency)}
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "netValue",
       header: "Total",
       cell: ({ row }) => (
         <span className="font-semibold tabular-nums">
@@ -271,7 +351,7 @@ export function getColumns(
       enableSorting: false,
       cell: ({ row }) => {
         const receivable = row.original;
-        const collectedItems = receivable.items.filter((i) => i.status === "Collected");
+        const collectionCount = receivable.payments.reduce((n, p) => n + p.collections.length, 0);
         return (
           <div key={receivable.id} className="flex gap-2 justify-end">
             <Button
@@ -299,16 +379,16 @@ export function getColumns(
                     <span className="font-medium text-foreground">{receivable.clientName}</span> del{" "}
                     {formatDate(receivable.dateUtc)} por{" "}
                     <span className="font-medium text-foreground">
-                      {formatCurrency2(receivable.totalAmount, receivable.currency as DisplayCurrency)}
+                      {formatCurrency2(receivable.netValue, receivable.currency as DisplayCurrency)}
                     </span>
                     .
-                    {collectedItems.length > 0 && (
+                    {collectionCount > 0 && (
                       <>
                         {" "}
                         Tiene{" "}
                         <span className="font-medium text-foreground">
-                          {collectedItems.length}{" "}
-                          {collectedItems.length === 1 ? "cobro registrado" : "cobros registrados"}
+                          {collectionCount}{" "}
+                          {collectionCount === 1 ? "cobro registrado" : "cobros registrados"}
                         </span>{" "}
                         por{" "}
                         <span className="font-medium text-foreground">

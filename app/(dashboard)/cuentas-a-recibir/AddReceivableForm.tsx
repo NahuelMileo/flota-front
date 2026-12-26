@@ -9,13 +9,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useTripForDate } from "@/hooks/use-trip-for-date";
+import { ReceivableFormFields } from "./ReceivableFormFields";
 import {
-  ReceivableFormFields,
+  emptyReceivable,
   receivableSchema,
   toReceivableBody,
-  todayIso,
   type ReceivableFormValues,
-} from "./ReceivableFormFields";
+} from "./receivable-schema";
 
 export default function AddReceivableForm({
   clients,
@@ -26,24 +26,11 @@ export default function AddReceivableForm({
   trucks: Truck[];
   onSuccess: (receivable: Receivable) => void;
 }) {
-  const {
-    register,
-    handleSubmit,
-    control,
-    setValue,
-    watch,
-    formState: { errors, isSubmitting },
-  } = useForm<ReceivableFormValues>({
+  const form = useForm<ReceivableFormValues>({
     resolver: zodResolver(receivableSchema),
-    defaultValues: {
-      clientId: "",
-      truckId: "",
-      dateUtc: todayIso(),
-      currency: "BRL",
-      tollAmount: 0,
-      notes: "",
-    },
+    defaultValues: emptyReceivable(),
   });
+  const { handleSubmit, watch, formState: { isSubmitting } } = form;
 
   // El viaje del camión en la fecha de la cuenta, no el que está en curso hoy.
   const trip = useTripForDate(watch("truckId"), watch("dateUtc"));
@@ -71,13 +58,9 @@ export default function AddReceivableForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <ReceivableFormFields
-        control={control}
-        register={register}
-        setValue={setValue}
-        errors={errors}
+        form={form}
         clients={clients}
         trucks={trucks}
-        tollAmount={watch("tollAmount")}
         trip={trip}
       />
 

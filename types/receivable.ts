@@ -1,19 +1,31 @@
 // La API serializa los enums como strings.
-export type ReceivableItemKind = "Advance" | "Balance" | "Toll"
-
-export type ReceivableItemStatus = "NotApplicable" | "Pending" | "Collected"
-
 export type ReceivableStatus = "Pending" | "Partial" | "Collected"
 
-export type ReceivableItem = {
-  kind: ReceivableItemKind
+/** Plata que entró por un cobro: es un ingreso de /ingresos. */
+export type ReceivableCollection = {
+  incomeId: string
   amount: number
-  status: ReceivableItemStatus
-  incomeId: string | null
-  collectedAt: string | null
-  /** Cuándo se espera cobrar (yyyy-MM-dd). Solo adelanto y saldo. */
-  dueOn: string | null
+  dateUtc: string
 }
+
+/** Una parte del flete que se espera cobrar: "Adelanto 1", "Saldo", "Peaje". */
+export type ReceivablePayment = {
+  id: string
+  concept: string
+  /** Lo esperado, en la moneda de la cuenta. */
+  amount: number
+  /** Cuándo se espera cobrar (yyyy-MM-dd). */
+  dueOn: string | null
+  isToll: boolean
+  collectedAmount: number
+  pendingAmount: number
+  status: ReceivableStatus
+  isOverdue: boolean
+  collections: ReceivableCollection[]
+}
+
+/** Lo que el cliente descuenta del flete. En positivo. */
+export type ReceivableDiscount = { concept: string; amount: number }
 
 export type Receivable = {
   id: string
@@ -25,28 +37,24 @@ export type Receivable = {
   tripId: string | null
   dateUtc: string
   currency: string // "USD" | "BRL" | "UYU"
+  /** Valor del flete con el peaje incluido, antes de descuentos. */
   freightValue: number
-  advanceAmount: number
-  balanceAmount: number
-  tollAmount: number
-  totalAmount: number
+  discountAmount: number
+  /** Lo que se cobra: el flete menos los descuentos. Es la suma de los cobros. */
+  netValue: number
   collectedAmount: number
   pendingAmount: number
   status: ReceivableStatus
-  items: ReceivableItem[]
+  payments: ReceivablePayment[]
+  discounts: ReceivableDiscount[]
   notes: string | null
+  /** netValue convertido. */
   valueUSD: number | null
   valueBRL: number | null
   valueUYU: number | null
 }
 
-export const RECEIVABLE_ITEM_LABELS: Record<ReceivableItemKind, string> = {
-  Advance: "Adelanto",
-  Balance: "Saldo",
-  Toll: "Peaje",
-}
-
-// Un solo par de colores para toda la pantalla: los mismos de las celdas de monto
+// Un solo par de colores para toda la pantalla: los mismos de las pastillas de cobro
 // pintan la barra de cobranza, así el resumen y la grilla hablan el mismo idioma.
 export const RECEIVABLE_COLORS = {
   collected: "var(--success)",
@@ -59,11 +67,11 @@ export const RECEIVABLE_STATUS_LABELS: Record<ReceivableStatus, string> = {
   Collected: "Cobrado",
 }
 
-// Los montos por ítem vienen en la moneda del registro, pero los KPI se muestran en la
-// moneda de visualización. La tasa es la misma para toda la fila, así que alcanza con
-// aplicar la proporción cobrada al total ya convertido.
+// Los cobros vienen en la moneda del registro, pero los KPI se muestran en la moneda de
+// visualización. La tasa es la misma para toda la fila, así que alcanza con aplicar la
+// proporción pendiente al total ya convertido.
 export function splitDisplayTotal(receivable: Receivable, displayTotal: number) {
-  if (receivable.totalAmount === 0) return { collected: 0, pending: 0 }
-  const collected = displayTotal * (receivable.collectedAmount / receivable.totalAmount)
-  return { collected, pending: displayTotal - collected }
+  if (receivable.netValue === 0) return { collected: 0, pending: 0 }
+  const pending = displayTotal * (receivable.pendingAmount / receivable.netValue)
+  return { collected: displayTotal - pending, pending }
 }
