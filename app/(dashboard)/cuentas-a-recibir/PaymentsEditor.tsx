@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { usePaymentTerms } from "@/hooks/use-payment-terms";
 import { formatCurrency2, type DisplayCurrency } from "@/lib/format";
-import { STANDARD_TERM_ITEMS, formatPercentage, roundMoney, splitConcept, sumMoney } from "@/lib/payment-terms";
+import { STANDARD_TERM_ITEMS, formatPercentage, kindFromConcept, roundMoney, splitConcept, sumMoney } from "@/lib/payment-terms";
 import type { PaymentTermItem } from "@/types/client";
 import { MAX_DISCOUNTS, MAX_PAYMENTS, parseMoney, termToForm, type ReceivableFormValues } from "./receivable-schema";
 
@@ -196,7 +196,7 @@ export function PaymentsEditor({
           step="0.01"
           placeholder="15412"
         />
-        <FieldDescription>Sin el peaje, que va aparte.</FieldDescription>
+        <FieldDescription>Sin el peaje, que va abajo y se suma.</FieldDescription>
         <FieldError errors={[errors.freightValue]} />
       </Field>
 
@@ -288,6 +288,11 @@ export function PaymentsEditor({
                     <Input id={`payment-due-${field.key}`} {...register(`payments.${index}.dueOn`)} type="date" />
                   </Field>
                 </div>
+                {kindFromConcept(payment?.concept ?? "") === "Toll" && (
+                  <p className="text-xs text-warning">
+                    Acá sale del flete. Para que se sume, poné el monto arriba, en {tollConcept}.
+                  </p>
+                )}
                 {collected > 0 && <p className="text-xs text-success tabular-nums">Ya entraron {money(collected)}</p>}
                 {isBalance && isAuto && (
                   <p className="text-xs text-muted-foreground">

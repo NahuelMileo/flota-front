@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePaymentTerms } from "@/hooks/use-payment-terms"
 import { errorMessage, fetchWithAuth } from "@/lib/api"
-import { STANDARD_TERM_ITEMS, describeTerm, formatPercentage, sumMoney, termNameFrom } from "@/lib/payment-terms"
+import { STANDARD_TERM_ITEMS, describeTerm, formatPercentage, kindFromConcept, sumMoney, termNameFrom } from "@/lib/payment-terms"
 import type { ClientPaymentTerm, PaymentTermItem, PaymentTermItemKind } from "@/types/client"
 
 const MAX_ITEMS = 10
@@ -234,12 +234,19 @@ function TermForm({
     resolver: zodResolver(termSchema),
     defaultValues: { name: term?.name ?? "", items: withoutRest(term?.items ?? NEW_TERM_ITEMS) },
   })
-  const { fields, append, insert, remove } = useFieldArray({ control, name: "items" })
+  const { fields, insert, remove } = useFieldArray({ control, name: "items" })
   const items = useWatch({ control, name: "items" })
   const balance = balanceIndex(items)
   const rest = toItems(items)[balance]?.percentage
   const [byPercentage, setByPercentage] = useState(() => term?.items.some((i) => i.percentage !== null) ?? false)
   const paymentCount = items.filter((i) => i.kind === "Payment").length
+
+  function onConceptTyped(index: number, concept: string) {
+    // Un descuento ya guardado con otro nombre ("Outros") conserva su tipo mientras no se lo cambie.
+    const saved = term?.items.find((i) => i.concept === concept.trim())?.kind ?? "Payment"
+    const kind = kindFromConcept(concept)
+    setValue(`items.${index}.kind`, kind === "Payment" ? saved : kind)
+  }
 
   function chooseMode(next: boolean) {
     setByPercentage(next)
@@ -278,7 +285,7 @@ function TermForm({
           <li key={field.id} className="space-y-2 py-3">
             <div className="flex items-center gap-1">
               <Input
-                {...register(`items.${index}.concept`)}
+                {...register(`items.${index}.concept`, { onChange: (e) => onConceptTyped(index, e.target.value) })}
                 aria-label={`Nombre del campo ${index + 1}`}
                 placeholder="Adelanto 1"
                 maxLength={60}
@@ -295,9 +302,9 @@ function TermForm({
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
-            {field.kind !== "Payment" ? (
+            {items[index] && items[index].kind !== "Payment" ? (
               <p className="text-xs text-muted-foreground">
-                {field.kind === "Toll" ? "Peaje: se cobra aparte del flete" : "Descuento: se resta de lo que cobrás"}
+                {items[index].kind === "Toll" ? "Se suma al flete" : "Se resta de lo que cobrás"}
               </p>
             ) : index === balance ? (
               <p className="text-xs text-muted-foreground tabular-nums">
@@ -326,41 +333,17 @@ function TermForm({
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={fields.length >= MAX_ITEMS}
-          // Antes del último cobro, que sigue siendo el resto.
-          onClick={() => insert(Math.max(balance, 0), { concept: "", percentage: null, kind: "Payment" })}
-        >
-          <Plus className="h-4 w-4" />
-          Cobro
-        </Button>
-        {!items.some((i) => i.kind === "Toll") && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={fields.length >= MAX_ITEMS}
-            onClick={() => append({ concept: "Peaje", percentage: null, kind: "Toll" })}
-          >
-            <Plus className="h-4 w-4" />
-            Peaje
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={fields.length >= MAX_ITEMS}
-          onClick={() => append({ concept: "", percentage: null, kind: "Discount" })}
-        >
-          <Plus className="h-4 w-4" />
-          Descuento
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={fields.length >= MAX_ITEMS}
+        // Antes del último cobro, que sigue siendo el resto.
+        onClick={() => insert(Math.max(balance, 0), { concept: "", percentage: null, kind: "Payment" })}
+      >
+        <Plus className="h-4 w-4" />
+        Agregar campo
+      </Button>
       <Field>
         <Label htmlFor="term-name">Nombre (opcional)</Label>
         <Input id="term-name" {...register("name")} placeholder={suggestedName(items) || "Contrato"} maxLength={60} />

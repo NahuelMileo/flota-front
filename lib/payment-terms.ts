@@ -1,10 +1,20 @@
-import type { PaymentTermItem } from "@/types/client"
+import type { PaymentTermItem, PaymentTermItemKind } from "@/types/client"
 
 /** Lo que se usa con un cliente que no tiene formas de cobro propias. */
 export const STANDARD_TERM_ITEMS: PaymentTermItem[] = [
   { concept: "Adelanto", percentage: 70, kind: "Payment" },
   { concept: "Saldo", percentage: 30, kind: "Payment" },
 ]
+
+/**
+ * El tipo sale del nombre, así no hay que elegirlo: el peaje se suma al flete y un descuento
+ * se resta. También en portugués, que es como viene en los contratos.
+ */
+export function kindFromConcept(concept: string): PaymentTermItemKind {
+  if (/peaje|ped[aá]gio/i.test(concept)) return "Toll"
+  if (/descuento|desconto/i.test(concept)) return "Discount"
+  return "Payment"
+}
 
 const toCents = (value: number) => Math.round(value * 100)
 
