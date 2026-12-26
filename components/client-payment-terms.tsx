@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
-import { useFieldArray, useForm, useWatch } from "react-hook-form"
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -21,13 +21,20 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePaymentTerms } from "@/hooks/use-payment-terms"
 import { errorMessage, fetchWithAuth } from "@/lib/api"
 import { STANDARD_TERM_ITEMS, describeTerm, formatPercentage, sumMoney, termNameFrom } from "@/lib/payment-terms"
-import type { ClientPaymentTerm } from "@/types/client"
+import type { ClientPaymentTerm, PaymentTermItemKind } from "@/types/client"
 
 const MAX_ITEMS = 10
+
+const KIND_OPTIONS: { label: string; value: PaymentTermItemKind }[] = [
+  { label: "Cobro", value: "Payment" },
+  { label: "Peaje", value: "Toll" },
+  { label: "Descuento", value: "Discount" },
+]
 
 const termSchema = z
   .object({
@@ -35,25 +42,62 @@ const termSchema = z
     items: z
       .array(
         z.object({
-          concept: z.string().trim().min(2, "Poné un concepto, por ejemplo Adelanto 1").max(60, "Máximo 60 caracteres"),
+          concept: z.string().trim().min(2, "Poné un nombre, por ejemplo Adelanto 1").max(60, "Máximo 60 caracteres"),
+          kind: z.enum(["Payment", "Toll", "Discount"]),
           percentage: z
-            .number({ message: "El porcentaje es requerido" })
+            .number({ message: "Escribí un número" })
             .min(0.01, "Debe ser mayor a 0")
-            .max(100, "No puede pasar de 100")
-            .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Hasta 2 decimales"),
+            .max(99.99, "Tiene que quedar algo para el último cobro")
+            .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Hasta 2 decimales")
+            .nullable(),
         }),
       )
       .min(1)
       .max(MAX_ITEMS),
   })
-  .refine((d) => sumMoney(d.items.map((i) => i.percentage)) === 100, {
-    message: "Los porcentajes tienen que sumar 100",
+  .refine((d) => d.items.some((i) => i.kind === "Payment"), { message: "Agregá al menos un cobro", path: ["name"] })
+  .refine((d) => d.items.filter((i) => i.kind === "Toll").length <= 1, { message: "Solo puede haber un peaje", path: ["name"] })
+  .refine((d) => restPercentage(d.items) > 0, {
+    message: "Los porcentajes tienen que sumar menos de 100: el resto es del último cobro",
     path: ["name"],
   })
-  .refine((d) => d.name.length === 0 || d.name.length >= 2, {
-    message: "El nombre debe tener al menos 2 caracteres",
+  .refine((d) => d.name.length >= 2 || (d.name.length === 0 && suggestedName(d.items) !== ""), {
+    message: "Poné un nombre, por ejemplo Contrato",
     path: ["name"],
   })
+
+type ItemValues = { kind: PaymentTermItemKind; percentage: number | null }
+
+/** Índice del último cobro: se lleva lo que queda del flete, así que no lleva porcentaje propio. */
+const balanceIndex = (items: ItemValues[]) => items.findLastIndex((i) => i.kind === "Payment")
+
+/** Lo que queda para el último cobro. */
+function restPercentage(items: ItemValues[]): number {
+  const balance = balanceIndex(items)
+  return sumMoney([100, ...items.map((i, index) => (i.kind === "Payment" && index !== balance ? -(i.percentage || 0) : 0))])
+}
+
+/** Los campos como los espera la API: el resto va con su porcentaje solo si todos lo tienen. */
+function toItems<T extends ItemValues>(items: T[]): T[] {
+  const balance = balanceIndex(items)
+  const allSet = items.every((i, index) => i.kind !== "Payment" || index === balance || i.percentage !== null)
+  return items.map((item, index) => ({
+    ...item,
+    percentage: item.kind !== "Payment" ? null : index === balance ? (allSet ? restPercentage(items) : null) : item.percentage,
+  }))
+}
+
+/** El último cobro no se edita: su porcentaje sale de los demás. */
+function withoutRest<T extends ItemValues>(items: T[]): T[] {
+  const balance = balanceIndex(items)
+  return items.map((item, index) => (index === balance ? { ...item, percentage: null } : item))
+}
+
+/** "70/30", o vacío si algún cobro no lleva porcentaje. */
+function suggestedName(items: ItemValues[]): string {
+  const percentages = toItems(items).filter((i) => i.kind === "Payment").map((i) => i.percentage)
+  return percentages.every((p) => p !== null && p > 0) ? termNameFrom(percentages as number[]) : ""
+}
 
 type TermValues = z.infer<typeof termSchema>
 
@@ -100,8 +144,8 @@ export function ClientPaymentTerms({ clientId }: { clientId: string }) {
           onCancel={() => setEditing(null)}
           onSave={(values) =>
             save(editing === "new" ? null : editing, {
-              name: values.name || termNameFrom(values.items.map((i) => i.percentage)),
-              items: values.items,
+              name: values.name || suggestedName(values.items),
+              items: toItems(values.items),
               isDefault: editing !== "new" && editing.isDefault,
             })
           }
@@ -191,78 +235,103 @@ function TermForm({
     formState: { errors, isSubmitting },
   } = useForm<TermValues>({
     resolver: zodResolver(termSchema),
-    defaultValues: { name: term?.name ?? "", items: term?.items ?? STANDARD_TERM_ITEMS },
+    defaultValues: { name: term?.name ?? "", items: withoutRest(term?.items ?? STANDARD_TERM_ITEMS) },
   })
-  const { fields, append, remove } = useFieldArray({ control, name: "items" })
+  const { fields, insert, remove } = useFieldArray({ control, name: "items" })
   const items = useWatch({ control, name: "items" })
-  const percentages = items.map((i) => i.percentage).filter((p) => Number.isFinite(p))
-  const total = sumMoney(percentages)
+  const balance = balanceIndex(items)
+  const rest = toItems(items)[balance]?.percentage
 
   return (
     <form onSubmit={handleSubmit(onSave)} className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Los campos que vas a completar en cada cuenta. El porcentaje es opcional: sin él, copiás el monto del contrato.
+      </p>
       <ul className="divide-y">
         {fields.map((field, index) => (
-          <li key={field.id} className="space-y-1 py-2">
-            <div className="flex items-center gap-2">
+          <li key={field.id} className="space-y-2 py-3">
+            <div className="flex items-center gap-1">
               <Input
                 {...register(`items.${index}.concept`)}
-                aria-label={`Concepto del cobro ${index + 1}`}
+                aria-label={`Nombre del campo ${index + 1}`}
                 placeholder="Adelanto 1"
                 maxLength={60}
+                className="font-medium"
               />
-              <Input
-                {...register(`items.${index}.percentage`, {
-                  setValueAs: (v) => (v === "" || v == null ? undefined : parseFloat(String(v).replace(",", "."))),
-                })}
-                type="number"
-                step="0.01"
-                aria-label={`Porcentaje del cobro ${index + 1}`}
-                className="w-20 shrink-0 tabular-nums"
-              />
-              <span className="text-sm text-muted-foreground">%</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Quitar el cobro ${index + 1}`}
+                aria-label={`Quitar el campo ${index + 1}`}
                 disabled={fields.length === 1}
                 onClick={() => remove(index)}
               >
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
+            <div className="grid grid-cols-2 items-center gap-3">
+              <Controller
+                name={`items.${index}.kind`}
+                control={control}
+                render={({ field: kind }) => (
+                  <Select items={KIND_OPTIONS} value={kind.value} onValueChange={kind.onChange}>
+                    <SelectTrigger className="w-full" aria-label={`Tipo del campo ${index + 1}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {KIND_OPTIONS.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {index === balance ? (
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {rest != null && rest > 0 ? `El resto: ${formatPercentage(rest)}` : "El resto"}
+                </span>
+              ) : (
+                items[index]?.kind === "Payment" && (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      {...register(`items.${index}.percentage`, {
+                        setValueAs: (v) => (v === "" || v == null ? null : parseFloat(String(v).replace(",", "."))),
+                      })}
+                      type="number"
+                      step="0.01"
+                      placeholder="Opcional"
+                      aria-label={`Porcentaje del campo ${index + 1}`}
+                      className="tabular-nums"
+                    />
+                    <span className="text-sm text-muted-foreground">%</span>
+                  </div>
+                )
+              )}
+            </div>
             <FieldError errors={[errors.items?.[index]?.concept, errors.items?.[index]?.percentage]} />
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={fields.length >= MAX_ITEMS}
-          onClick={() =>
-            append({ concept: "", percentage: total < 100 ? sumMoney([100, -total]) : (undefined as unknown as number) })
-          }
-        >
-          <Plus className="h-4 w-4" />
-          Agregar cobro
-        </Button>
-        <p role="status" className="text-sm tabular-nums">
-          {total === 100 ? (
-            <span className="text-muted-foreground">Suma 100%</span>
-          ) : (
-            <span className="font-medium text-warning">
-              {total < 100 ? "Falta" : "Sobra"} {formatPercentage(Math.abs(sumMoney([100, -total])))}
-            </span>
-          )}
-        </p>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={fields.length >= MAX_ITEMS}
+        // Antes del último cobro, que sigue siendo el resto.
+        onClick={() => insert(Math.max(balance, 0), { concept: "", percentage: null, kind: "Payment" })}
+      >
+        <Plus className="h-4 w-4" />
+        Agregar campo
+      </Button>
       <Field>
         <Label htmlFor="term-name">Nombre</Label>
-        <Input id="term-name" {...register("name")} placeholder={termNameFrom(percentages) || "70/30"} maxLength={60} />
+        <Input id="term-name" {...register("name")} placeholder={suggestedName(items) || "Contrato"} maxLength={60} />
         <FieldDescription>
-          Si lo dejás vacío se usan los porcentajes.{isFirst ? " Va a quedar por defecto por ser la primera." : ""}
+          {suggestedName(items) && "Si lo dejás vacío se usan los porcentajes."}{isFirst ? " Va a quedar por defecto por ser la primera." : ""}
         </FieldDescription>
         <FieldError errors={[errors.name]} />
       </Field>

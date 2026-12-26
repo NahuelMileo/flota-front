@@ -52,9 +52,9 @@ type PaymentActions = {
 };
 
 function displayValue(receivable: Receivable, currency: DisplayCurrency): number {
-  if (currency === "USD") return receivable.valueUSD ?? receivable.freightValue;
-  if (currency === "UYU") return receivable.valueUYU ?? receivable.freightValue;
-  return receivable.valueBRL ?? receivable.freightValue;
+  if (currency === "USD") return receivable.valueUSD ?? receivable.netValue;
+  if (currency === "UYU") return receivable.valueUYU ?? receivable.netValue;
+  return receivable.valueBRL ?? receivable.netValue;
 }
 
 function PaymentPill({
@@ -313,11 +313,21 @@ export function getColumns(
               onUndoCollect={onUndoCollect}
             />
           ))}
+          {/* No es un botón ni lleva color de estado: un descuento no se cobra. */}
+          {row.original.discounts.map((discount, i) => (
+            <div
+              key={i}
+              className="min-w-28 rounded-md border border-dashed px-2.5 py-1.5 font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
+            >
+              <span className="block max-w-40 truncate text-xs font-normal">Descuento: {discount.concept}</span>
+              −{formatCurrency2(discount.amount, row.original.currency as DisplayCurrency)}
+            </div>
+          ))}
         </div>
       ),
     },
     {
-      accessorKey: "freightValue",
+      accessorKey: "netValue",
       header: "Total",
       cell: ({ row }) => (
         <span className="font-semibold tabular-nums">
@@ -369,7 +379,7 @@ export function getColumns(
                     <span className="font-medium text-foreground">{receivable.clientName}</span> del{" "}
                     {formatDate(receivable.dateUtc)} por{" "}
                     <span className="font-medium text-foreground">
-                      {formatCurrency2(receivable.freightValue, receivable.currency as DisplayCurrency)}
+                      {formatCurrency2(receivable.netValue, receivable.currency as DisplayCurrency)}
                     </span>
                     .
                     {collectionCount > 0 && (

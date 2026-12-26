@@ -2,7 +2,7 @@
 
 import { Plus, Split, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useWatch, type UseFormReturn } from "react-hook-form";
+import { useFieldArray, useWatch, type FieldError as RhfError, type UseFormReturn } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -17,26 +17,19 @@ import {
 } from "@/components/ui/select";
 import { usePaymentTerms } from "@/hooks/use-payment-terms";
 import { formatCurrency2, type DisplayCurrency } from "@/lib/format";
-import {
-  STANDARD_TERM_ITEMS,
-  formatPercentage,
-  roundMoney,
-  splitByPercentages,
-  splitConcept,
-  sumMoney,
-} from "@/lib/payment-terms";
+import { STANDARD_TERM_ITEMS, formatPercentage, roundMoney, splitConcept, sumMoney } from "@/lib/payment-terms";
 import type { PaymentTermItem } from "@/types/client";
-import { MAX_PAYMENTS, parseMoney, type ReceivableFormValues } from "./receivable-schema";
+import { MAX_DISCOUNTS, MAX_PAYMENTS, parseMoney, termToForm, type ReceivableFormValues } from "./receivable-schema";
 
 const STANDARD = "standard";
-const CUSTOM = "custom";
+const SAVED = "saved";
 
 const isNumber = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
 /**
- * Flete, peaje y la lista de cobros. Mientras no se toquen los montos a mano, el flete se
- * reparte solo según la forma de cobro; después manda lo que se escribió y acá se avisa
- * cuánto falta o sobra.
+ * Flete, peaje, cobros y descuentos, como figuran en el contrato. La forma de cobro del
+ * cliente define los campos; el último cobro es el saldo y se calcula solo:
+ * flete − los demás cobros − descuentos. El peaje se cobra entero y no entra en la cuenta.
  */
 export function PaymentsEditor({
   form,
@@ -50,140 +43,120 @@ export function PaymentsEditor({
     register,
     setValue,
     getValues,
-    formState: { errors },
+    formState: { errors, isSubmitted },
   } = form;
-  const { fields, append, insert, remove, replace } = useFieldArray({ control, name: "payments", keyName: "key" });
-  const [clientId, currency, freight, toll, payments] = useWatch({
+  const { fields, insert, remove, replace } = useFieldArray({ control, name: "payments", keyName: "key" });
+  const discountFields = useFieldArray({ control, name: "discounts", keyName: "key" });
+  const [clientId, currency, freight, toll, tollConcept, payments, discounts] = useWatch({
     control,
-    name: ["clientId", "currency", "freightValue", "tollAmount", "payments"],
+    name: ["clientId", "currency", "freightValue", "tollAmount", "tollConcept", "payments", "discounts"],
   });
   const { terms } = usePaymentTerms(clientId);
 
   // La forma elegida, atada al cliente: al cambiar de cliente vuelve a la suya por defecto.
   const [choice, setChoice] = useState<{ clientId: string; termId: string } | null>(null);
-  const [isCustom, setIsCustom] = useState(isEditing);
-  // Con el flete vacío se pueden cargar las partes y que se complete solo.
+  // Un saldo ya cobrado entero no se recalcula: esa plata ya entró.
+  const [isAuto, setIsAuto] = useState(() => {
+    const last = getValues("payments").at(-1);
+    return !last || last.collected === 0 || last.collected < (last.amount ?? 0);
+  });
+  // Con montos escritos a mano, que lleguen las formas del cliente no los pisa.
+  const touched = useRef(isEditing);
+  // Con el flete vacío se pueden cargar todas las partes y que se complete solo.
   const freightTyped = useRef(isEditing);
 
   const chosen = choice?.clientId === clientId ? terms?.find((t) => t.id === choice.termId) : undefined;
   const term = chosen ?? terms?.[0];
-  const items: PaymentTermItem[] = term?.items ?? STANDARD_TERM_ITEMS;
   const hasCollected = payments.some((p) => p.collected > 0) || getValues("tollCollected") > 0;
 
   const money = (value: number) => formatCurrency2(value, currency as DisplayCurrency);
-  const assigned = sumMoney([...payments.map((p) => p.amount), toll]);
-  const difference = isNumber(freight) ? sumMoney([freight, -assigned]) : 0;
-  const base = isNumber(freight) ? sumMoney([freight, -(toll || 0)]) : 0;
+  const lastIndex = payments.length - 1;
+  const expectedBalance = isNumber(freight)
+    ? sumMoney([freight, ...payments.slice(0, -1).map((p) => -(p.amount || 0)), ...discounts.map((d) => -(d.amount || 0))])
+    : null;
+  const difference = expectedBalance === null ? 0 : sumMoney([expectedBalance, -(payments[lastIndex]?.amount || 0)]);
+  const discountTotal = sumMoney(discounts.map((d) => d.amount));
+  const balanceError = (errors as { balance?: RhfError }).balance;
 
-  function applyItems(next: PaymentTermItem[]) {
-    const { freightValue, tollAmount, payments: current } = getValues();
-    const amounts = isNumber(freightValue)
-      ? splitByPercentages(Math.max(0, freightValue - (tollAmount || 0)), next.map((i) => i.percentage))
-      : null;
-    replace(
-      next.map((item, i) => ({
-        concept: item.concept,
-        // Sin flete todavía no hay monto: el campo queda vacío y lo exige la validación.
-        amount: amounts ? amounts[i] : (undefined as unknown as number),
-        dueOn: current[i]?.dueOn ?? "",
-        collected: 0,
-      })),
-    );
-    setIsCustom(false);
+  function recalculate(auto = isAuto) {
+    const { payments: rows, discounts: discountRows, freightValue } = getValues();
+    const last = rows.length - 1;
+    rows.forEach((row, i) => {
+      if (i === last || row.percentage === null) return;
+      row.amount = isNumber(freightValue) ? roundMoney((freightValue * row.percentage) / 100) : undefined;
+      setValue(`payments.${i}.amount`, row.amount);
+    });
+    const taken = sumMoney([...rows.slice(0, -1).map((p) => p.amount), ...discountRows.map((d) => d.amount)]);
+    if (auto) {
+      setValue(`payments.${last}.amount`, isNumber(freightValue) ? sumMoney([freightValue, -taken]) : undefined, {
+        shouldValidate: isSubmitted,
+      });
+    } else if (!freightTyped.current) {
+      setValue("freightValue", sumMoney([taken, rows[last].amount]), { shouldValidate: isSubmitted });
+    }
   }
 
-  // Las formas llegan después de elegir el cliente. Se aplican una vez por cliente, y nunca
-  // sobre montos que alguien ya escribió.
+  function applyItems(items: PaymentTermItem[]) {
+    const { payments: rows, discounts: discountRows, tollConcept: concept } = termToForm(items);
+    const current = getValues("payments");
+    replace(rows.map((row, i) => ({ ...row, dueOn: current[i]?.dueOn ?? "" })));
+    discountFields.replace(discountRows);
+    setValue("tollConcept", concept);
+    touched.current = false;
+    setIsAuto(true);
+    recalculate(true);
+  }
+
   useEffect(() => {
-    if (terms && !isCustom) applyItems(terms[0]?.items ?? STANDARD_TERM_ITEMS);
+    if (terms && !touched.current) applyItems(terms[0]?.items ?? STANDARD_TERM_ITEMS);
     // Solo cuando llegan las formas: si dependiera del resto, pisaría lo que se escribe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terms]);
 
-  function redistribute() {
-    if (!isCustom) applyItems(items.map((item, i) => ({ ...item, concept: getValues(`payments.${i}.concept`) ?? item.concept })));
-  }
-
-  /** Alguien tocó los montos: deja de repartirse solo y, si el flete estaba vacío, lo sigue. */
-  function afterManualChange() {
-    setIsCustom(true);
-    if (freightTyped.current) return;
-    const { payments: current, tollAmount } = getValues();
-    setValue("freightValue", sumMoney([...current.map((p) => p.amount), tollAmount]), { shouldValidate: true });
+  function onAmountTyped(index: number, value: number | undefined) {
+    touched.current = true;
+    setValue(`payments.${index}.percentage`, null);
+    if (index !== lastIndex) return recalculate();
+    // Escribir el saldo sirve de control contra el contrato. Vacío o igual al calculado,
+    // vuelve a calcularse solo.
+    const auto = freightTyped.current && value === expectedBalance;
+    setIsAuto(auto);
+    recalculate(auto);
   }
 
   function splitPayment(index: number) {
+    touched.current = true;
     const payment = getValues(`payments.${index}`);
     const amount = payment.amount || 0;
     // Si ya entró una parte, el corte va justo ahí: lo cobrado de un lado, lo que falta del otro.
     const first = payment.collected > 0 ? payment.collected : roundMoney(amount / 2);
     const [name, second] = splitConcept(payment.concept, getValues("payments").map((p) => p.concept));
     setValue(`payments.${index}.concept`, name);
-    setValue(`payments.${index}.amount`, first, { shouldValidate: true });
-    insert(index + 1, { concept: second, amount: sumMoney([amount, -first]), dueOn: "", collected: 0 }, { shouldFocus: false });
-    afterManualChange();
+    setValue(`payments.${index}.amount`, first);
+    setValue(`payments.${index}.percentage`, null);
+    insert(
+      index + 1,
+      { concept: second, amount: sumMoney([amount, -first]), dueOn: "", percentage: null, collected: 0 },
+      { shouldFocus: false },
+    );
   }
-
-  // El ajuste va al último cobro que lo aguante sin quedar por debajo de lo que ya entró.
-  const adjustable = payments.findLastIndex((p) => {
-    const next = sumMoney([p.amount, difference]);
-    return next > 0 && next >= p.collected;
-  });
 
   const termOptions = [
     ...(terms?.length ? terms.map((t) => ({ label: t.name, value: t.id })) : [{ label: "70/30 (general)", value: STANDARD }]),
-    ...(isCustom ? [{ label: "Personalizada", value: CUSTOM }] : []),
+    ...(isEditing && !chosen ? [{ label: "La de esta cuenta", value: SAVED }] : []),
   ];
 
   return (
     <>
-      <Field>
-        <Label>Valor del flete *</Label>
-        <Input
-          {...register("freightValue", {
-            setValueAs: parseMoney,
-            onChange: (e) => {
-              freightTyped.current = isNumber(parseMoney(e.target.value));
-              redistribute();
-            },
-          })}
-          type="number"
-          step="0.01"
-          placeholder="12200"
-        />
-        <FieldDescription>Con el peaje incluido. Si lo dejás vacío, es la suma de los cobros.</FieldDescription>
-        <FieldError errors={[errors.freightValue]} />
-      </Field>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Field>
-          <Label>Peaje</Label>
-          <Input
-            {...register("tollAmount", {
-              setValueAs: parseMoney,
-              onChange: () => (isCustom ? afterManualChange() : redistribute()),
-            })}
-            type="number"
-            step="0.01"
-            placeholder="0"
-          />
-          <FieldError errors={[errors.tollAmount]} />
-        </Field>
-        <Field>
-          <Label>Se cobra el (opcional)</Label>
-          <Input {...register("tollDueOn")} type="date" />
-        </Field>
-      </div>
-
       {/* Con plata ya cobrada no se ofrece: aplicar otra forma reemplaza todos los cobros. */}
       {!hasCollected && (
         <Field>
           <Label>Forma de cobro</Label>
           <Select
             items={termOptions}
-            value={isCustom ? CUSTOM : (term?.id ?? STANDARD)}
+            value={isEditing && !choice ? SAVED : (term?.id ?? STANDARD)}
             onValueChange={(value) => {
-              if (!value || value === CUSTOM) return;
+              if (!value || value === SAVED) return;
               setChoice({ clientId, termId: value });
               applyItems(terms?.find((t) => t.id === value)?.items ?? STANDARD_TERM_ITEMS);
             }}
@@ -204,10 +177,45 @@ export function PaymentsEditor({
           <FieldDescription>
             {terms?.length === 0
               ? "Este cliente no tiene formas de cobro propias. Se cargan en Clientes."
-              : "Reparte el flete sin el peaje. Los cambios de abajo valen solo para esta cuenta."}
+              : "Define los campos de abajo. Los cambios valen solo para esta cuenta."}
           </FieldDescription>
         </Field>
       )}
+
+      <Field>
+        <Label>Valor del flete *</Label>
+        <Input
+          {...register("freightValue", {
+            setValueAs: parseMoney,
+            onChange: (e) => {
+              freightTyped.current = isNumber(parseMoney(e.target.value));
+              recalculate();
+            },
+          })}
+          type="number"
+          step="0.01"
+          placeholder="15412"
+        />
+        <FieldDescription>Sin el peaje, que va aparte.</FieldDescription>
+        <FieldError errors={[errors.freightValue]} />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field>
+          <Label className="truncate">{tollConcept}</Label>
+          <Input
+            {...register("tollAmount", { setValueAs: parseMoney })}
+            type="number"
+            step="0.01"
+            placeholder="0"
+          />
+          <FieldError errors={[errors.tollAmount]} />
+        </Field>
+        <Field>
+          <Label>Se cobra el (opcional)</Label>
+          <Input {...register("tollDueOn")} type="date" />
+        </Field>
+      </div>
 
       <section>
         <h3 className="border-b pb-2 font-semibold">Cobros</h3>
@@ -216,6 +224,7 @@ export function PaymentsEditor({
             const payment = payments[index];
             const rowErrors = errors.payments?.[index];
             const collected = field.collected;
+            const isBalance = index === fields.length - 1;
             return (
               <li key={field.key} className="space-y-2 py-3">
                 <div className="flex items-center gap-1">
@@ -233,7 +242,7 @@ export function PaymentsEditor({
                     aria-label={`Partir ${payment?.concept || "el cobro"} en dos`}
                     title="Partir en dos"
                     disabled={
-                      fields.length >= MAX_PAYMENTS || !payment || !((payment.amount || 0) >= 0.02) || collected >= payment.amount
+                      fields.length >= MAX_PAYMENTS || !((payment?.amount || 0) >= 0.02) || collected >= (payment?.amount || 0)
                     }
                     onClick={() => splitPayment(index)}
                   >
@@ -247,8 +256,9 @@ export function PaymentsEditor({
                     title={collected > 0 ? "Ya entró plata: primero deshacé el cobro" : "Quitar"}
                     disabled={fields.length === 1 || collected > 0}
                     onClick={() => {
+                      touched.current = true;
                       remove(index);
-                      afterManualChange();
+                      recalculate();
                     }}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -258,11 +268,15 @@ export function PaymentsEditor({
                   <Field>
                     <Label htmlFor={`payment-amount-${field.key}`} className="text-xs text-muted-foreground tabular-nums">
                       Monto
-                      {base > 0 && isNumber(payment?.amount) && ` · ${formatPercentage((payment.amount / base) * 100)}`}
+                      {isNumber(freight) && freight > 0 && (payment?.amount ?? 0) > 0 &&
+                        ` · ${formatPercentage((payment.amount! / freight) * 100)}`}
                     </Label>
                     <Input
                       id={`payment-amount-${field.key}`}
-                      {...register(`payments.${index}.amount`, { setValueAs: parseMoney, onChange: afterManualChange })}
+                      {...register(`payments.${index}.amount`, {
+                        setValueAs: parseMoney,
+                        onChange: (e) => onAmountTyped(index, parseMoney(e.target.value)),
+                      })}
                       type="number"
                       step="0.01"
                     />
@@ -274,61 +288,129 @@ export function PaymentsEditor({
                     <Input id={`payment-due-${field.key}`} {...register(`payments.${index}.dueOn`)} type="date" />
                   </Field>
                 </div>
-                {collected > 0 && (
-                  <p className="text-xs text-success tabular-nums">Ya entraron {money(collected)}</p>
+                {collected > 0 && <p className="text-xs text-success tabular-nums">Ya entraron {money(collected)}</p>}
+                {isBalance && isAuto && (
+                  <p className="text-xs text-muted-foreground">
+                    Se calcula solo: es lo que queda del flete. Tiene que darte lo mismo que el contrato.
+                  </p>
                 )}
-                <FieldError errors={[rowErrors?.concept, rowErrors?.amount]} />
+                {isBalance && !isAuto && difference !== 0 && (
+                  <div role="status" className="text-sm">
+                    <p className="font-medium text-warning tabular-nums">
+                      Debería ser {money(expectedBalance!)}: hay {money(Math.abs(difference))} de diferencia.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto px-0 py-1"
+                      onClick={() => {
+                        setIsAuto(true);
+                        recalculate(true);
+                      }}
+                    >
+                      Usar el calculado
+                    </Button>
+                  </div>
+                )}
+                <FieldError errors={[rowErrors?.concept, rowErrors?.amount, isBalance ? balanceError : undefined]} />
               </li>
             );
           })}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <div className="border-t pt-3">
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={fields.length >= MAX_PAYMENTS}
             onClick={() => {
-              // Lo que falta repartir ya viene puesto: es lo que casi siempre se quiere agregar.
-              append({
-                concept: "",
-                amount: difference > 0 ? difference : (undefined as unknown as number),
-                dueOn: "",
-                collected: 0,
-              });
-              afterManualChange();
+              touched.current = true;
+              // Antes del saldo, que sigue siendo el último.
+              insert(fields.length - 1, { concept: "", amount: undefined, dueOn: "", percentage: null, collected: 0 });
             }}
           >
             <Plus className="h-4 w-4" />
             Agregar cobro
           </Button>
-          <p className="text-sm tabular-nums" role="status">
-            {difference === 0 ? (
-              <span className="text-muted-foreground">Total {money(assigned)}</span>
-            ) : (
-              <span className="font-medium text-warning">
-                {difference > 0 ? "Faltan repartir" : "Sobran"} {money(Math.abs(difference))}
-              </span>
-            )}
-          </p>
         </div>
-        {difference !== 0 && adjustable >= 0 && (
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="mt-1 px-0"
-            onClick={() => {
-              setValue(`payments.${adjustable}.amount`, sumMoney([payments[adjustable].amount, difference]), {
-                shouldValidate: true,
-              });
-              setIsCustom(true);
-            }}
-          >
-            {difference > 0 ? "Sumarlo a" : "Restarlo de"} {payments[adjustable].concept || `cobro ${adjustable + 1}`}
-          </Button>
-        )}
       </section>
+
+      <section>
+        <h3 className="border-b pb-2 font-semibold">Descuentos</h3>
+        {discountFields.fields.length > 0 && (
+          <ul className="divide-y border-b">
+            {discountFields.fields.map((field, index) => (
+              <li key={field.key} className="space-y-1 py-3">
+                <div className="flex items-center gap-2">
+                  <Input
+                    {...register(`discounts.${index}.concept`)}
+                    aria-label={`Concepto del descuento ${index + 1}`}
+                    placeholder="Multa"
+                    maxLength={60}
+                    className="font-medium"
+                  />
+                  <Input
+                    {...register(`discounts.${index}.amount`, {
+                      setValueAs: parseMoney,
+                      onChange: () => {
+                        touched.current = true;
+                        recalculate();
+                      },
+                    })}
+                    type="number"
+                    step="0.01"
+                    placeholder="0"
+                    aria-label={`Monto del descuento ${index + 1}`}
+                    className="w-28 shrink-0 tabular-nums"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Quitar el descuento ${index + 1}`}
+                    onClick={() => {
+                      touched.current = true;
+                      discountFields.remove(index);
+                      recalculate();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+                <FieldError errors={[errors.discounts?.[index]?.concept, errors.discounts?.[index]?.amount]} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          disabled={discountFields.fields.length >= MAX_DISCOUNTS}
+          onClick={() => {
+            touched.current = true;
+            discountFields.append({ concept: "", amount: undefined });
+          }}
+        >
+          <Plus className="h-4 w-4" />
+          Agregar descuento
+        </Button>
+      </section>
+
+      {isNumber(freight) && (
+        <p className="border-t pt-3 text-sm tabular-nums">
+          <span className="font-semibold">Total a cobrar {money(sumMoney([freight, toll, -discountTotal]))}</span>
+          {(discountTotal > 0 || (toll || 0) > 0) && (
+            <span className="block text-xs text-muted-foreground">
+              Flete {money(freight)}
+              {(toll || 0) > 0 && ` + peaje ${money(toll!)}`}
+              {discountTotal > 0 && ` − descuentos ${money(discountTotal)}`}
+            </span>
+          )}
+        </p>
+      )}
     </>
   );
 }

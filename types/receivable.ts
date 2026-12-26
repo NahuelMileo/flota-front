@@ -24,6 +24,9 @@ export type ReceivablePayment = {
   collections: ReceivableCollection[]
 }
 
+/** Lo que el cliente descuenta del flete. En positivo. */
+export type ReceivableDiscount = { concept: string; amount: number }
+
 export type Receivable = {
   id: string
   clientId: string
@@ -34,13 +37,18 @@ export type Receivable = {
   tripId: string | null
   dateUtc: string
   currency: string // "USD" | "BRL" | "UYU"
-  /** Total a cobrar, con el peaje incluido. Es la suma de los cobros. */
+  /** Valor del flete con el peaje incluido, antes de descuentos. */
   freightValue: number
+  discountAmount: number
+  /** Lo que se cobra: el flete menos los descuentos. Es la suma de los cobros. */
+  netValue: number
   collectedAmount: number
   pendingAmount: number
   status: ReceivableStatus
   payments: ReceivablePayment[]
+  discounts: ReceivableDiscount[]
   notes: string | null
+  /** netValue convertido. */
   valueUSD: number | null
   valueBRL: number | null
   valueUYU: number | null
@@ -63,7 +71,7 @@ export const RECEIVABLE_STATUS_LABELS: Record<ReceivableStatus, string> = {
 // visualización. La tasa es la misma para toda la fila, así que alcanza con aplicar la
 // proporción pendiente al total ya convertido.
 export function splitDisplayTotal(receivable: Receivable, displayTotal: number) {
-  if (receivable.freightValue === 0) return { collected: 0, pending: 0 }
-  const pending = displayTotal * (receivable.pendingAmount / receivable.freightValue)
+  if (receivable.netValue === 0) return { collected: 0, pending: 0 }
+  const pending = displayTotal * (receivable.pendingAmount / receivable.netValue)
   return { collected: displayTotal - pending, pending }
 }
