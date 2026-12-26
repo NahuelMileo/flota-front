@@ -19,7 +19,6 @@ import { TruckPlateCell } from "@/components/truck-plate";
 import { ConfirmDeleteAction } from "@/components/confirm-delete-action";
 import { formatCurrency, formatDate, DisplayCurrency } from "@/lib/format";
 import { getDisplayValue } from "@/lib/currency";
-import { RECEIVABLE_ITEM_LABELS, type ReceivableItemKind } from "@/types/receivable";
 
 export type Income = {
   id: string;
@@ -39,7 +38,8 @@ export type Income = {
   clientName?: string | null;
   // Presentes solo cuando el ingreso es el cobro de una cuenta a recibir.
   receivableId?: string | null;
-  receivableKind?: ReceivableItemKind | null;
+  /** "Adelanto 1", "Saldo"... el cobro de la cuenta que salda. */
+  receivableConcept?: string | null;
   receivableClientName?: string | null;
   // Egreso "Salario chofer" generado desde este ingreso, si lo hay.
   driverSalaryExpenseId?: string | null;
@@ -141,16 +141,18 @@ export function getColumns(
                     {income.receivableId && (
                       <>
                         {" "}
-                        Es el{" "}
-                        <span className="font-medium text-foreground">
-                          {income.receivableKind
-                            ? RECEIVABLE_ITEM_LABELS[income.receivableKind].toLowerCase()
-                            : "cobro"}
-                        </span>{" "}
-                        de la cuenta a recibir del {formatDate(income.dateUtc)}
+                        Es un cobro
+                        {income.receivableConcept && (
+                          <>
+                            {" "}
+                            de{" "}
+                            <span className="font-medium text-foreground">{income.receivableConcept}</span>
+                          </>
+                        )}{" "}
+                        de una cuenta a recibir
                         {income.truckLicensePlate ? ` · ${income.truckLicensePlate}` : ""}
                         {income.receivableClientName ? ` · ${income.receivableClientName}` : ""}: si
-                        lo borrás, ese ítem vuelve a figurar como no cobrado.
+                        lo borrás, esa plata vuelve a figurar como pendiente.
                       </>
                     )}
                     {income.driverSalaryExpenseId && " También se eliminará el egreso de salario del chofer."}

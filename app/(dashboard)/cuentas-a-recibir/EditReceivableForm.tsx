@@ -9,12 +9,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useTripForEdit } from "@/hooks/use-trip-for-edit";
+import { ReceivableFormFields } from "./ReceivableFormFields";
 import {
-  ReceivableFormFields,
   receivableSchema,
+  receivableToForm,
   toReceivableBody,
   type ReceivableFormValues,
-} from "./ReceivableFormFields";
+} from "./receivable-schema";
 
 export default function EditReceivableForm({
   receivable,
@@ -27,29 +28,11 @@ export default function EditReceivableForm({
   trucks: Truck[];
   onSuccess: (receivable: Receivable) => void;
 }) {
-  const {
-    register,
-    handleSubmit,
-    control,
-    setValue,
-    watch,
-    formState: { errors, isSubmitting },
-  } = useForm<ReceivableFormValues>({
+  const form = useForm<ReceivableFormValues>({
     resolver: zodResolver(receivableSchema),
-    defaultValues: {
-      clientId: receivable.clientId,
-      truckId: receivable.truckId,
-      dateUtc: receivable.dateUtc.split("T")[0],
-      currency: receivable.currency as ReceivableFormValues["currency"],
-      freightValue: receivable.freightValue,
-      advanceAmount: receivable.advanceAmount,
-      balanceAmount: receivable.balanceAmount,
-      tollAmount: receivable.tollAmount,
-      advanceDueOn: receivable.items.find((i) => i.kind === "Advance")?.dueOn ?? "",
-      balanceDueOn: receivable.items.find((i) => i.kind === "Balance")?.dueOn ?? "",
-      notes: receivable.notes ?? "",
-    },
+    defaultValues: receivableToForm(receivable),
   });
+  const { handleSubmit, watch, formState: { isSubmitting } } = form;
 
   const { tripId, trip } = useTripForEdit(
     { tripId: receivable.tripId, truckId: receivable.truckId, date: receivable.dateUtc.split("T")[0] },
@@ -81,20 +64,16 @@ export default function EditReceivableForm({
     <form onSubmit={handleSubmit(onSubmit)}>
       {receivable.collectedAmount > 0 && (
         <p className="mb-4 rounded-md border border-warning-border bg-warning-surface p-3 text-xs text-warning">
-          Esta cuenta ya tiene cobros registrados. Si cambiás los montos, los ingresos
-          generados se actualizan para coincidir.
+          Esta cuenta ya tiene cobros registrados. Esa plata no cambia
+          al editar: si subís un monto, la diferencia queda pendiente.
         </p>
       )}
 
       <ReceivableFormFields
-        control={control}
-        register={register}
-        setValue={setValue}
-        errors={errors}
+        form={form}
         clients={clients}
         savedClient={{ id: receivable.clientId, name: receivable.clientName }}
         trucks={trucks}
-        tollAmount={watch("tollAmount")}
         trip={trip}
       />
 

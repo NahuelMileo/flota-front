@@ -142,35 +142,33 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Cuentas a Recibir (`/cuentas-a-recibir`)
 
-- Reemplaza el Excel de cobranza: cada fila es un flete a cobrar, con **adelanto** (70% del flete sin peaje, al cargar), **saldo** (30%, al descargar) y **peaje**. El flete incluye el peaje: `adelanto + saldo + peaje = flete`
+- Reemplaza el Excel de cobranza: cada fila es un flete con una lista editable de **cobros** ("Adelanto 1", "Saldo", "Peaje"...) que suman exactamente el flete
 - Filtros: por cliente, por camión, por estado (Pendiente / Parcial / Cobrado)
 - Resumen (`components/receivables-summary.tsx`): la cifra a recibir, cuántos fletes la componen, cuánto se cobró del total, y una barra de proporción con los mismos verde/rojo de la grilla. Los totales se calculan con `useMemo`, no vienen del backend. Deliberadamente **no** son cards: la pantalla responde una sola pregunta (cuánto falta cobrar)
-- Tabla: Fecha, Camión, Cliente, Adelanto, Saldo, Peaje, Total, Estado, Acciones
-- **Colores replicando la planilla original:** las celdas de identidad (fecha, camión, cliente, total, estado) van pintadas a color pleno con el `color` del camión; las de monto, verde si está cobrado y rojo si está pendiente (vacías si el ítem es 0). El color del texto se calcula por luminancia con `readableTextColor()` de `lib/color-contrast.ts`, porque el color lo elige el usuario y un gris oscuro necesita texto blanco
-- **Cada celda de monto es clickeable:** roja → POST `/api/receivables/{id}/collect`; verde → confirmación → DELETE `/api/receivables/{id}/collect/{kind}`. Ambos endpoints devuelven la cuenta actualizada, así que se reemplaza la fila sin refetchear
-- El pintado se aplica con la prop `getCellStyle` de `DataTable` (opcional, la usa solo esta pantalla), alimentada por `getReceivableCellStyle()` de `columns.tsx`
-- **El estado de cobro es derivado:** no hay flag; un ítem está cobrado si existe un `Income` de esa cuenta con ese `receivableKind`. Cobrar crea el ingreso, deshacer lo borra
-- **Fecha de cobro prevista** (`dueOn` de cada ítem), opcional y escrita a mano, para adelanto y saldo: la celda pendiente muestra "Para el …" o "Atrasado, era el …"
-- Alta/Edición: cliente y camión (requeridos), fecha, moneda, valor del flete, adelanto, saldo, peaje. Funciona en los dos sentidos, siempre en los `onChange` (nunca en efectos, para no pisar una cuenta existente al abrirla):
-  - Tipear el flete precarga el 70/30 de lo que queda sin el peaje, editable
-  - Tipear adelanto, saldo o peaje recalcula el flete como la suma de los tres: se puede dejar el flete vacío y cargar las partes
-  - zod valida que adelanto + saldo + peaje sumen el flete, igual que el back
+- Tabla: Fecha, Camión, Cliente, Cobros, Total, Ruta, Estado, Acciones
+- **Cobros:** una pastilla por cobro (`PaymentPill` en `columns.tsx`): verde cobrado, amarilla parcial, roja pendiente. Al tocarla se cobra (monto y fecha reales, POST `/api/receivables/{id}/payments/{paymentId}/collect`) o se deshace (DELETE `/api/receivables/{id}/collections/{incomeId}`). Si entra menos, la diferencia queda pendiente en la misma pastilla. Los dos endpoints devuelven la cuenta, que reemplaza la fila
+- **El estado es derivado** de los ingresos de cada cobro, y lo calcula el back, igual que `isOverdue`
+- **Formulario** (`PaymentsEditor.tsx`, schema y armado del body en `receivable-schema.ts`):
+  - Al elegir cliente se aplica su forma de cobro por defecto; se puede cambiar. Sin formas propias, 70/30
+  - Mientras no se toquen los montos, cambiar flete o peaje vuelve a repartir (el peaje queda afuera). Al tocar un monto pasa a "Personalizada" y se avisa cuánto falta o sobra
+  - Con el flete vacío, se completa con la suma de los cobros
+  - Cada cobro se puede partir en dos o quitar. Con plata adentro no se quita ni se baja de lo que ya entró, y no se ofrece cambiar la forma de cobro
+  - La cuenta en centavos está en `lib/payment-terms.ts`: el último cobro absorbe el redondeo
+- **Formas de cobro del cliente** (`components/client-payment-terms.tsx`, dentro de "Editar cliente"): plantillas con porcentajes que suman 100 y una por defecto. Editarlas no cambia cuentas existentes
 - El form vincula el viaje del camión **en la fecha de la cuenta**, nunca el que está en curso hoy (`useTripForDate` → `GET /api/trips/active?truckId=&date=`, igual que ingresos y egresos). Si no hay viaje ese día queda sin viaje. Al editar una cuenta, un ingreso, un egreso o un mantenimiento se conserva el viaje que tenía salvo que cambie el camión o la fecha (`useTripForEdit`); un ingreso que es cobro de una cuenta no cambia de viaje por la fecha
 - Eliminación: AlertDialog que avisa cuántos cobros se borran junto con la cuenta → DELETE `/api/receivables/{id}`
 - Exportar CSV: `cuentas-a-recibir.csv`
-- Los montos por ítem se muestran en la moneda del registro; los totales, en la moneda de visualización
+- Los cobros se muestran en la moneda del registro; los totales, en la de visualización
 
 ### Receivable
 ```
 { id, clientId, clientName, truckId, truckLicensePlate, truckColor, tripId?,
-  dateUtc, currency, freightValue, advanceAmount, balanceAmount, tollAmount,
-  totalAmount, collectedAmount, pendingAmount, status, items[], notes,
-  valueUSD, valueBRL, valueUYU }
+  dateUtc, currency, freightValue, collectedAmount, pendingAmount, status,
+  payments[], notes, valueUSD, valueBRL, valueUYU }
 ```
-- `items[]`: `{ kind, amount, status, incomeId, collectedAt }` — `kind` (API string): `"Advance"` | `"Balance"` | `"Toll"`; `status`: `"NotApplicable"` | `"Pending"` | `"Collected"`
-- `status` de la cuenta (API string): `"Pending"` | `"Partial"` | `"Collected"`
-- `Income` suma `receivableId`, `receivableKind` y `receivableClientName` cuando es el cobro de una cuenta — el diálogo de borrado en `/ingresos` lo usa para avisar
-- Tipos y helpers en `types/receivable.ts`; clientes vía `hooks/use-clients.ts`
+- `payments[]`: `{ id, concept, amount, dueOn, isToll, collectedAmount, pendingAmount, status, isOverdue, collections[] }`; `collections[]`: `{ incomeId, amount, dateUtc }`
+- `status` (cuenta y cobro): `"Pending"` | `"Partial"` | `"Collected"`
+- `Income` suma `receivableId`, `receivableConcept` y `receivableClientName` cuando es el cobro de una cuenta
 
 ### Truck.color
 
@@ -284,7 +282,7 @@ Status API (string): `"Scheduled"`, `"InProgress"`, `"Completed"`, `"Cancelled"`
 
 ### Income
 ```
-{ id, description, value, valueUSD, valueBRL, valueUYU, currency, truckId, truckLicensePlate, dateUtc, type, tripId?, clientId?, clientName?, receivableId?, receivableKind?, receivableClientName? }
+{ id, description, value, valueUSD, valueBRL, valueUYU, currency, truckId, truckLicensePlate, dateUtc, type, tripId?, clientId?, clientName?, receivableId?, receivableConcept?, receivableClientName? }
 ```
 - `type` (API string): `"Freight"` = Flete, `"Other"` = Otro — usar `normalizeIncomeType()` para mapear a `"1"`/`"2"`
 - `currency` (API string): `"USD"` | `"BRL"` | `"UYU"`

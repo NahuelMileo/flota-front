@@ -5,12 +5,13 @@ import { AlertTriangleIcon, ChevronRightIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
+import { ReceivableFormFields } from "@/app/(dashboard)/cuentas-a-recibir/ReceivableFormFields"
 import {
-  ReceivableFormFields,
+  emptyReceivable,
   receivableSchema,
   toReceivableBody,
   type ReceivableFormValues,
-} from "@/app/(dashboard)/cuentas-a-recibir/ReceivableFormFields"
+} from "@/app/(dashboard)/cuentas-a-recibir/receivable-schema"
 import { SheetFormActions } from "@/components/sheet-form-actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -100,25 +101,9 @@ function CompleteTrip({ trip, onSaved }: { trip: TripToComplete; onSaved: () => 
   const [km, setKm] = useState(trip.reportedKm != null ? String(trip.reportedKm) : "")
   const [charge, setCharge] = useState<Charge>("now")
   const [busy, setBusy] = useState(false)
-  const {
-    register,
-    handleSubmit,
-    control,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<ReceivableFormValues>({
+  const form = useForm<ReceivableFormValues>({
     resolver: zodResolver(receivableSchema),
-    defaultValues: {
-      clientId: "",
-      truckId: trip.truckId,
-      dateUtc: trip.departureDate,
-      currency: "BRL",
-      tollAmount: 0,
-      notes: "",
-      advanceDueOn: "",
-      balanceDueOn: "",
-    },
+    defaultValues: emptyReceivable({ truckId: trip.truckId, dateUtc: trip.departureDate }),
   })
 
   const kmDigits = km.replace(/\D/g, "")
@@ -191,7 +176,7 @@ function CompleteTrip({ trip, onSaved }: { trip: TripToComplete; onSaved: () => 
           className="min-w-0 space-y-5"
           onSubmit={
             trip.missingReceivable && charge === "now"
-              ? handleSubmit(save)
+              ? form.handleSubmit(save)
               : (e) => {
                   e.preventDefault()
                   save(null)
@@ -272,14 +257,7 @@ function CompleteTrip({ trip, onSaved }: { trip: TripToComplete; onSaved: () => 
                 )}
               </div>
               {charge === "now" && (
-                <ReceivableFormFields
-                  control={control}
-                  register={register}
-                  setValue={setValue}
-                  errors={errors}
-                  clients={clients}
-                  tollAmount={watch("tollAmount")}
-                />
+                <ReceivableFormFields form={form} clients={clients} />
               )}
             </div>
           )}

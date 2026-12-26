@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { fetchWithAuth } from "@/lib/api";
 import { useTrucks } from "@/hooks/use-trucks";
 import { useClients } from "@/hooks/use-clients";
-import { CollectingReceivableContext, getColumns } from "./columns";
+import { CollectingReceivableContext, getColumns, type CollectInput } from "./columns";
 import { ReceivablesSummary } from "@/components/receivables-summary";
 import { useDateFilter } from "@/context/date-filter-context";
 import { isInSelectedMonth } from "@/lib/month-filter";
@@ -27,10 +27,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Refreshing } from "@/components/refreshing";
 import { FilterSelect } from "@/components/filter-select";
 import {
-  RECEIVABLE_ITEM_LABELS,
+  RECEIVABLE_STATUS_LABELS,
   splitDisplayTotal,
   type Receivable,
-  type ReceivableItemKind,
+  type ReceivablePayment,
 } from "@/types/receivable";
 import { useRetained } from "@/hooks/use-retained";
 
@@ -98,7 +98,7 @@ export default function ReceivablesPage() {
     return filteredReceivables.reduce(
       (acc, r) => {
         const displayTotal = getDisplayValue({
-          value: r.totalAmount,
+          value: r.freightValue,
           valueUSD: r.valueUSD,
           valueBRL: r.valueBRL,
           valueUYU: r.valueUYU,
@@ -155,19 +155,21 @@ export default function ReceivablesPage() {
   }, []);
 
   const handleCollect = useCallback(
-    async (receivable: Receivable, kind: ReceivableItemKind, dateUtc: string) => {
+    async (receivable: Receivable, payment: ReceivablePayment, input: CollectInput) => {
       setBusyId(receivable.id);
       try {
-        const res = await fetchWithAuth(`/api/receivables/${receivable.id}/collect`, {
+        const res = await fetchWithAuth(`/api/receivables/${receivable.id}/payments/${payment.id}/collect`, {
           method: "POST",
-          body: JSON.stringify({ kind, dateUtc }),
+          body: JSON.stringify(input),
         });
         if (!res.ok) {
           const e = await res.json().catch(() => ({}));
           throw new Error(e.message || e.title || "No se pudo registrar el cobro");
         }
-        replaceReceivable(await res.json());
-        toast.success(`${RECEIVABLE_ITEM_LABELS[kind]} cobrado`);
+        const updated: Receivable = await res.json();
+        replaceReceivable(updated);
+        const isPartial = updated.payments.find((p) => p.id === payment.id)?.status === "Partial";
+        toast.success(isPartial ? `Cobro parcial de ${payment.concept} registrado` : `${payment.concept} cobrado`);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "No se pudo registrar el cobro");
       } finally {
@@ -178,10 +180,10 @@ export default function ReceivablesPage() {
   );
 
   const handleUndoCollect = useCallback(
-    async (receivable: Receivable, kind: ReceivableItemKind) => {
+    async (receivable: Receivable, payment: ReceivablePayment, incomeId: string) => {
       setBusyId(receivable.id);
       try {
-        const res = await fetchWithAuth(`/api/receivables/${receivable.id}/collect/${kind}`, {
+        const res = await fetchWithAuth(`/api/receivables/${receivable.id}/collections/${incomeId}`, {
           method: "DELETE",
         });
         if (!res.ok) {
@@ -189,7 +191,7 @@ export default function ReceivablesPage() {
           throw new Error(e.message || e.title || "No se pudo deshacer el cobro");
         }
         replaceReceivable(await res.json());
-        toast.success(`${RECEIVABLE_ITEM_LABELS[kind]} marcado como no cobrado`);
+        toast.success(`Cobro de ${payment.concept} deshecho`);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "No se pudo deshacer el cobro");
       } finally {
@@ -204,8 +206,7 @@ export default function ReceivablesPage() {
       getColumns(
         (receivable) => setEditingReceivable(receivable),
         handleDelete,
-        handleCollect,
-        handleUndoCollect,
+        { onCollect: handleCollect, onUndoCollect: handleUndoCollect },
         displayCurrency,
       ),
     // busyId queda afuera a propósito: recrear las columnas remonta todas las celdas y se
@@ -302,7 +303,7 @@ export default function ReceivablesPage() {
       </Sheet>
 
       {isFirstLoad ? (
-        <DataTableSkeleton columns={8} showToolbarAction />
+        <DataTableSkeleton columns={7} showToolbarAction />
       ) : (
         <Refreshing busy={isLoading}>
           <CollectingReceivableContext value={busyId}>
@@ -317,10 +318,15 @@ export default function ReceivablesPage() {
                 { key: "dateUtc", label: "Fecha" },
                 { key: "truckLicensePlate", label: "Camión" },
                 { key: "clientName", label: "Cliente" },
-                { key: "advanceAmount", label: "Adelanto" },
-                { key: "balanceAmount", label: "Saldo" },
-                { key: "tollAmount", label: "Peaje" },
-                { key: "totalAmount", label: "Total" },
+                {
+                  key: "payments",
+                  label: "Cobros",
+                  format: (r) =>
+                    r.payments
+                      .map((p) => `${p.concept}: ${p.amount} (${RECEIVABLE_STATUS_LABELS[p.status].toLowerCase()})`)
+                      .join(" | "),
+                },
+                { key: "freightValue", label: "Total" },
                 { key: "notes", label: "Ruta" },
                 { key: "collectedAmount", label: "Cobrado" },
                 { key: "pendingAmount", label: "Pendiente" },
