@@ -73,7 +73,8 @@ export const receivableSchema = z
     message: "Los cobros y los descuentos deben sumar el flete",
     path: ["freightValue"],
   })
-  .refine((d) => isFilled(d.payments[d.payments.length - 1]), {
+  // Vacío no se manda; en cero o menos, los demás montos se comieron el flete.
+  .refine((d) => (d.payments[d.payments.length - 1].amount ?? 1) > 0, {
     message: "No queda nada por cobrar acá: revisá los montos o quitá este cobro",
     path: ["balance"],
   })
@@ -94,11 +95,16 @@ export function todayIso() {
 export const parseMoney = (v: unknown) =>
   v === "" || v === null || v === undefined ? undefined : parseFloat(String(v).replace(",", "."));
 
+/** Sin porcentajes, cada campo es un nombre con su monto y el total es la suma. */
+export const isByAmounts = (items: PaymentTermItem[]) => items.every((i) => i.percentage === null);
+
 /** Los campos que pide una forma de cobro, todavía sin montos. */
 export function termToForm(items: PaymentTermItem[]) {
+  // Con montos, el peaje es un campo más de la lista.
+  const byAmounts = isByAmounts(items);
   return {
     payments: items
-      .filter((i) => i.kind === "Payment")
+      .filter((i) => i.kind === "Payment" || (byAmounts && i.kind === "Toll"))
       .map((i) => ({
         concept: i.concept,
         amount: undefined as number | undefined,

@@ -151,13 +151,14 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - **Formulario** (`PaymentsEditor.tsx`, schema y armado del body en `receivable-schema.ts`):
   - Al elegir cliente se aplica su forma de cobro por defecto; se puede cambiar. Sin formas propias, 70/30
   - Mientras no se toquen los montos, cambiar flete o peaje vuelve a repartir (el peaje queda afuera). Al tocar un monto pasa a "Personalizada" y se avisa cuánto falta o sobra
+  - **Con montos** (y siempre al editar) no se pide flete ni peaje: cada cobro es un nombre con su plata y el total es la suma. Lo que sigue vale para las formas por porcentaje
   - El flete se escribe **sin el peaje**, como en el contrato, y la API lo recibe sumado. El peaje va aparte y no entra en los porcentajes
   - Un cobro con % sigue al flete hasta que se escribe a mano; sin % arranca vacío. Los campos vacíos no se mandan
-  - **El último cobro es el saldo** y se calcula solo (flete − los demás cobros − descuentos). Si se escribe a mano, sirve de control: muestra la diferencia y "Usar el calculado". Un saldo ya cobrado entero no se recalcula
+  - **El último cobro es el saldo** y se calcula solo (flete − los demás cobros − descuentos). Si se escribe a mano, sirve de control: muestra la diferencia y "Usar el calculado".
   - Con el flete vacío, se completa con la suma de las partes
   - Cada cobro se puede partir en dos o quitar. Con plata adentro no se quita ni se baja de lo que ya entró, y no se ofrece cambiar la forma de cobro
   - La cuenta en centavos está en `lib/payment-terms.ts`: el último cobro absorbe el redondeo
-- **Formas de cobro del cliente** (`components/client-payment-terms.tsx`, dentro de "Editar cliente"): plantillas de campos con una por defecto. Arranca "Con montos" (solo nombres; la plata se carga en cada cuenta) y se puede pasar a "Por porcentaje". El tipo sale del nombre (`kindFromConcept`): "Peaje"/"Pedágio" se suma al flete, "Descuento"/"Desconto" se resta y lo demás es un cobro; no hay selector. El último cobro es el resto. Editarlas no cambia cuentas existentes
+- **Formas de cobro del cliente** (`components/client-payment-terms.tsx`, dentro de "Editar cliente"): plantillas de campos con una por defecto. Arranca "Con montos" (solo nombres; la plata se carga en cada cuenta) y se puede pasar a "Por porcentaje". Cada campo es solo un nombre: no hay tipos ni se interpreta lo que dice. El último cobro es el resto. Editarlas no cambia cuentas existentes
 - El form vincula el viaje del camión **en la fecha de la cuenta**, nunca el que está en curso hoy (`useTripForDate` → `GET /api/trips/active?truckId=&date=`, igual que ingresos y egresos). Si no hay viaje ese día queda sin viaje. Al editar una cuenta, un ingreso, un egreso o un mantenimiento se conserva el viaje que tenía salvo que cambie el camión o la fecha (`useTripForEdit`); un ingreso que es cobro de una cuenta no cambia de viaje por la fecha
 - Eliminación: AlertDialog que avisa cuántos cobros se borran junto con la cuenta → DELETE `/api/receivables/{id}`
 - Exportar CSV: `cuentas-a-recibir.csv`

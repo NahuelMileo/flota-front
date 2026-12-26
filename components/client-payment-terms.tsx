@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePaymentTerms } from "@/hooks/use-payment-terms"
 import { errorMessage, fetchWithAuth } from "@/lib/api"
-import { STANDARD_TERM_ITEMS, describeTerm, formatPercentage, kindFromConcept, sumMoney, termNameFrom } from "@/lib/payment-terms"
+import { STANDARD_TERM_ITEMS, describeTerm, formatPercentage, sumMoney, termNameFrom } from "@/lib/payment-terms"
 import type { ClientPaymentTerm, PaymentTermItem, PaymentTermItemKind } from "@/types/client"
 
 const MAX_ITEMS = 10
@@ -241,13 +241,6 @@ function TermForm({
   const [byPercentage, setByPercentage] = useState(() => term?.items.some((i) => i.percentage !== null) ?? false)
   const paymentCount = items.filter((i) => i.kind === "Payment").length
 
-  function onConceptTyped(index: number, concept: string) {
-    // Un descuento ya guardado con otro nombre ("Outros") conserva su tipo mientras no se lo cambie.
-    const saved = term?.items.find((i) => i.concept === concept.trim())?.kind ?? "Payment"
-    const kind = kindFromConcept(concept)
-    setValue(`items.${index}.kind`, kind === "Payment" ? saved : kind)
-  }
-
   function chooseMode(next: boolean) {
     setByPercentage(next)
     // Un porcentaje que ya no se ve no se puede guardar.
@@ -285,7 +278,7 @@ function TermForm({
           <li key={field.id} className="space-y-2 py-3">
             <div className="flex items-center gap-1">
               <Input
-                {...register(`items.${index}.concept`, { onChange: (e) => onConceptTyped(index, e.target.value) })}
+                {...register(`items.${index}.concept`)}
                 aria-label={`Nombre del campo ${index + 1}`}
                 placeholder="Adelanto 1"
                 maxLength={60}
@@ -302,33 +295,25 @@ function TermForm({
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
-            {items[index] && items[index].kind !== "Payment" ? (
-              <p className="text-xs text-muted-foreground">
-                {items[index].kind === "Toll" ? "Se suma al flete" : "Se resta de lo que cobrás"}
-              </p>
-            ) : index === balance ? (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {byPercentage && rest != null && rest > 0
-                  ? `El resto: ${formatPercentage(rest)}`
-                  : "Se calcula solo: es lo que queda del flete"}
-              </p>
-            ) : (
-              byPercentage && (
-                <div className="flex items-center gap-2">
-                  <Input
-                    {...register(`items.${index}.percentage`, {
-                      setValueAs: (v) => (v === "" || v == null ? null : parseFloat(String(v).replace(",", "."))),
-                    })}
-                    type="number"
-                    step="0.01"
-                    placeholder="70"
-                    aria-label={`Porcentaje del campo ${index + 1}`}
-                    className="w-28 tabular-nums"
-                  />
-                  <span className="text-sm text-muted-foreground">%</span>
-                </div>
+            {byPercentage && items[index]?.kind === "Payment" && (index === balance ? (
+              rest != null && rest > 0 && (
+                <p className="text-xs text-muted-foreground tabular-nums">El resto: {formatPercentage(rest)}</p>
               )
-            )}
+            ) : (
+              <div className="flex items-center gap-2">
+                <Input
+                  {...register(`items.${index}.percentage`, {
+                    setValueAs: (v) => (v === "" || v == null ? null : parseFloat(String(v).replace(",", "."))),
+                  })}
+                  type="number"
+                  step="0.01"
+                  placeholder="70"
+                  aria-label={`Porcentaje del campo ${index + 1}`}
+                  className="w-28 tabular-nums"
+                />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+            ))}
             <FieldError errors={[errors.items?.[index]?.concept, errors.items?.[index]?.percentage]} />
           </li>
         ))}
@@ -338,8 +323,8 @@ function TermForm({
         variant="outline"
         size="sm"
         disabled={fields.length >= MAX_ITEMS}
-        // Antes del último cobro, que sigue siendo el resto.
-        onClick={() => insert(Math.max(balance, 0), { concept: "", percentage: null, kind: "Payment" })}
+        // Por porcentaje va antes del último cobro, que sigue siendo el resto.
+        onClick={() => insert(byPercentage ? Math.max(balance, 0) : fields.length, { concept: "", percentage: null, kind: "Payment" })}
       >
         <Plus className="h-4 w-4" />
         Agregar campo
