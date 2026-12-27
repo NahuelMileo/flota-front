@@ -19,7 +19,7 @@ import { usePaymentTerms } from "@/hooks/use-payment-terms";
 import { formatCurrency2, type DisplayCurrency } from "@/lib/format";
 import { STANDARD_TERM_ITEMS, formatPercentage, roundMoney, splitConcept, sumMoney } from "@/lib/payment-terms";
 import type { PaymentTermItem } from "@/types/client";
-import { MAX_DISCOUNTS, MAX_PAYMENTS, isByAmounts, parseMoney, termToForm, type ReceivableFormValues } from "./receivable-schema";
+import { MAX_PAYMENTS, isByAmounts, parseMoney, termToForm, type ReceivableFormValues } from "./receivable-schema";
 
 const STANDARD = "standard";
 const SAVED = "saved";
@@ -47,10 +47,9 @@ export function PaymentsEditor({
     formState: { errors, isSubmitted },
   } = form;
   const { fields, insert, remove, replace } = useFieldArray({ control, name: "payments", keyName: "key" });
-  const discountFields = useFieldArray({ control, name: "discounts", keyName: "key" });
-  const [clientId, currency, freight, toll, tollConcept, payments, discounts] = useWatch({
+  const [clientId, currency, freight, toll, tollConcept, payments] = useWatch({
     control,
-    name: ["clientId", "currency", "freightValue", "tollAmount", "tollConcept", "payments", "discounts"],
+    name: ["clientId", "currency", "freightValue", "tollAmount", "tollConcept", "payments"],
   });
   const { terms } = usePaymentTerms(clientId);
 
@@ -70,21 +69,20 @@ export function PaymentsEditor({
   const money = (value: number) => formatCurrency2(value, currency as DisplayCurrency);
   const lastIndex = payments.length - 1;
   const expectedBalance = isNumber(freight)
-    ? sumMoney([freight, ...payments.slice(0, -1).map((p) => -(p.amount || 0)), ...discounts.map((d) => -(d.amount || 0))])
+    ? sumMoney([freight, ...payments.slice(0, -1).map((p) => -(p.amount || 0))])
     : null;
   const difference = expectedBalance === null ? 0 : sumMoney([expectedBalance, -(payments[lastIndex]?.amount || 0)]);
-  const discountTotal = sumMoney(discounts.map((d) => d.amount));
   const balanceError = (errors as { balance?: RhfError }).balance;
 
   function recalculate(auto = isAuto) {
-    const { payments: rows, discounts: discountRows, freightValue } = getValues();
+    const { payments: rows, freightValue } = getValues();
     const last = rows.length - 1;
     rows.forEach((row, i) => {
       if (i === last || row.percentage === null) return;
       row.amount = isNumber(freightValue) ? roundMoney((freightValue * row.percentage) / 100) : undefined;
       setValue(`payments.${i}.amount`, row.amount);
     });
-    const taken = sumMoney([...rows.slice(0, -1).map((p) => p.amount), ...discountRows.map((d) => d.amount)]);
+    const taken = sumMoney(rows.slice(0, -1).map((p) => p.amount));
     if (auto) {
       setValue(`payments.${last}.amount`, isNumber(freightValue) ? sumMoney([freightValue, -taken]) : undefined, {
         shouldValidate: isSubmitted,
@@ -95,10 +93,9 @@ export function PaymentsEditor({
   }
 
   function applyItems(items: PaymentTermItem[]) {
-    const { payments: rows, discounts: discountRows, tollConcept: concept } = termToForm(items);
+    const { payments: rows, tollConcept: concept } = termToForm(items);
     const current = getValues("payments");
     replace(rows.map((row, i) => ({ ...row, dueOn: current[i]?.dueOn ?? "" })));
-    discountFields.replace(discountRows);
     setValue("tollConcept", concept);
     touched.current = false;
     const amounts = isByAmounts(items);
@@ -338,85 +335,14 @@ export function PaymentsEditor({
         </div>
       </section>
 
-      <section>
-        <h3 className="border-b pb-2 font-semibold">Descuentos</h3>
-        {discountFields.fields.length > 0 && (
-          <ul className="divide-y border-b">
-            {discountFields.fields.map((field, index) => (
-              <li key={field.key} className="space-y-1 py-3">
-                <div className="flex items-center gap-2">
-                  <Input
-                    {...register(`discounts.${index}.concept`)}
-                    aria-label={`Concepto del descuento ${index + 1}`}
-                    placeholder="Multa"
-                    maxLength={60}
-                    className="font-medium"
-                  />
-                  <Input
-                    {...register(`discounts.${index}.amount`, {
-                      setValueAs: parseMoney,
-                      onChange: () => {
-                        touched.current = true;
-                        recalculate();
-                      },
-                    })}
-                    type="number"
-                    step="0.01"
-                    placeholder="0"
-                    aria-label={`Monto del descuento ${index + 1}`}
-                    className="w-28 shrink-0 tabular-nums"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Quitar el descuento ${index + 1}`}
-                    onClick={() => {
-                      touched.current = true;
-                      discountFields.remove(index);
-                      recalculate();
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-                <FieldError errors={[errors.discounts?.[index]?.concept, errors.discounts?.[index]?.amount]} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          disabled={discountFields.fields.length >= MAX_DISCOUNTS}
-          onClick={() => {
-            touched.current = true;
-            discountFields.append({ concept: "", amount: undefined });
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          Agregar descuento
-        </Button>
-      </section>
-
       {(byAmounts || isNumber(freight)) && (
         <div className="border-t pt-3 text-sm tabular-nums">
-          <p className="font-semibold">Total a cobrar {money(sumMoney([freight, toll, -discountTotal]))}</p>
-          {byAmounts
-            ? discountTotal > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Aparte te descontaron {money(discountTotal)}
-                </p>
-              )
-            : (discountTotal > 0 || (toll || 0) > 0) && (
-                <p className="text-xs text-muted-foreground">
-                  Flete {money(freight!)}
-                  {(toll || 0) > 0 && ` + peaje ${money(toll!)}`}
-                  {discountTotal > 0 && ` − descuentos ${money(discountTotal)}`}
-                </p>
-              )}
+          <p className="font-semibold">Total a cobrar {money(sumMoney([freight, toll]))}</p>
+          {!byAmounts && (toll || 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Flete {money(freight!)} + peaje {money(toll!)}
+            </p>
+          )}
           {byAmounts && errors.freightValue && (
             <FieldError>{(freight || 0) > 0 ? errors.freightValue.message : "Escribí el monto de al menos un cobro"}</FieldError>
           )}

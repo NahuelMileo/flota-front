@@ -313,16 +313,6 @@ export function getColumns(
               onUndoCollect={onUndoCollect}
             />
           ))}
-          {/* No es un botón ni lleva color de estado: un descuento no se cobra. */}
-          {row.original.discounts.map((discount, i) => (
-            <div
-              key={i}
-              className="min-w-28 rounded-md border border-dashed px-2.5 py-1.5 font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
-            >
-              <span className="block max-w-40 truncate text-xs font-normal">Descuento: {discount.concept}</span>
-              −{formatCurrency2(discount.amount, row.original.currency as DisplayCurrency)}
-            </div>
-          ))}
         </div>
       ),
     },
