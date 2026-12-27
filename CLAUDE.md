@@ -142,7 +142,7 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 
 ## Cuentas a Recibir (`/cuentas-a-recibir`)
 
-- Reemplaza el Excel de cobranza: cada fila es un flete con una lista editable de **cobros** ("Adelanto 1", "Saldo", "Peaje"...) y de **descuentos** (lo que el cliente no paga). Todo sumado da exactamente el flete
+- Reemplaza el Excel de cobranza: cada fila es un flete con una lista editable de **cobros** ("Adelanto 1", "Saldo", "Peaje"...) que suman exactamente el flete
 - Filtros: por cliente, por camión, por estado (Pendiente / Parcial / Cobrado)
 - Resumen (`components/receivables-summary.tsx`): la cifra a recibir, cuántos fletes la componen, cuánto se cobró del total, y una barra de proporción con los mismos verde/rojo de la grilla. Los totales se calculan con `useMemo`, no vienen del backend. Deliberadamente **no** son cards: la pantalla responde una sola pregunta (cuánto falta cobrar)
 - Tabla: Fecha, Camión, Cliente, Cobros, Total, Ruta, Estado, Acciones
@@ -151,13 +151,14 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 - **Formulario** (`PaymentsEditor.tsx`, schema y armado del body en `receivable-schema.ts`):
   - Al elegir cliente se aplica su forma de cobro por defecto; se puede cambiar. Sin formas propias, 70/30
   - Mientras no se toquen los montos, cambiar flete o peaje vuelve a repartir (el peaje queda afuera). Al tocar un monto pasa a "Personalizada" y se avisa cuánto falta o sobra
+  - **Con montos** (y siempre al editar) no se pide flete ni peaje: cada cobro es un nombre con su plata y el total es la suma. Lo que sigue vale para las formas por porcentaje
   - El flete se escribe **sin el peaje**, como en el contrato, y la API lo recibe sumado. El peaje va aparte y no entra en los porcentajes
   - Un cobro con % sigue al flete hasta que se escribe a mano; sin % arranca vacío. Los campos vacíos no se mandan
-  - **El último cobro es el saldo** y se calcula solo (flete − los demás cobros − descuentos). Si se escribe a mano, sirve de control: muestra la diferencia y "Usar el calculado". Un saldo ya cobrado entero no se recalcula
+  - **El último cobro es el saldo** y se calcula solo (flete − los demás cobros). Si se escribe a mano, sirve de control: muestra la diferencia y "Usar el calculado".
   - Con el flete vacío, se completa con la suma de las partes
   - Cada cobro se puede partir en dos o quitar. Con plata adentro no se quita ni se baja de lo que ya entró, y no se ofrece cambiar la forma de cobro
   - La cuenta en centavos está en `lib/payment-terms.ts`: el último cobro absorbe el redondeo
-- **Formas de cobro del cliente** (`components/client-payment-terms.tsx`, dentro de "Editar cliente"): plantillas de campos (cobro, peaje o descuento) con % opcional y una por defecto. El último cobro es "El resto". Editarlas no cambia cuentas existentes
+- **Formas de cobro del cliente** (`components/client-payment-terms.tsx`, dentro de "Editar cliente"): plantillas de campos con una por defecto. Arranca "Con montos" (solo nombres; la plata se carga en cada cuenta) y se puede pasar a "Por porcentaje". Cada campo es solo un nombre: no hay tipos ni se interpreta lo que dice. El último cobro es el resto. Editarlas no cambia cuentas existentes
 - El form vincula el viaje del camión **en la fecha de la cuenta**, nunca el que está en curso hoy (`useTripForDate` → `GET /api/trips/active?truckId=&date=`, igual que ingresos y egresos). Si no hay viaje ese día queda sin viaje. Al editar una cuenta, un ingreso, un egreso o un mantenimiento se conserva el viaje que tenía salvo que cambie el camión o la fecha (`useTripForEdit`); un ingreso que es cobro de una cuenta no cambia de viaje por la fecha
 - Eliminación: AlertDialog que avisa cuántos cobros se borran junto con la cuenta → DELETE `/api/receivables/{id}`
 - Exportar CSV: `cuentas-a-recibir.csv`
@@ -167,10 +168,10 @@ Sistema de gestión de flotas de transporte. Next.js 16 + React 19, shadcn/ui, T
 ```
 { id, clientId, clientName, truckId, truckLicensePlate, truckColor, tripId?,
   dateUtc, currency, freightValue, collectedAmount, pendingAmount, status,
-  discountAmount, netValue, payments[], discounts[], notes, valueUSD, valueBRL, valueUYU }
+  netValue, payments[], notes, valueUSD, valueBRL, valueUYU }
 ```
-- `freightValue` es con peaje y antes de descuentos; `netValue` es lo que se cobra, y `valueUSD/BRL/UYU` son `netValue` convertido. Los totales usan siempre `netValue`
-- `discounts[]`: `{ concept, amount }`, en positivo
+- `freightValue` es con peaje; `netValue` es lo que se cobra, y `valueUSD/BRL/UYU` son `netValue` convertido. Los totales usan siempre `netValue`
+- La API también acepta y devuelve descuentos (`discounts`, `discountAmount`), pero el front no los usa a propósito: si el cliente paga menos, se carga ese monto
 - `payments[]`: `{ id, concept, amount, dueOn, isToll, collectedAmount, pendingAmount, status, isOverdue, collections[] }`; `collections[]`: `{ incomeId, amount, dateUtc }`
 - `status` (cuenta y cobro): `"Pending"` | `"Partial"` | `"Collected"`
 - `Income` suma `receivableId`, `receivableConcept` y `receivableClientName` cuando es el cobro de una cuenta

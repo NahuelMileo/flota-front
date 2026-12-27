@@ -6,8 +6,6 @@ import type { Receivable } from "@/types/receivable";
 /** El back acepta 12 en total; uno queda reservado para el peaje. */
 export const MAX_PAYMENTS = 11;
 
-export const MAX_DISCOUNTS = 10;
-
 export const DEFAULT_TOLL_CONCEPT = "Peaje";
 
 const MAX_AMOUNT = 999999999;
@@ -42,10 +40,6 @@ const paymentSchema = z
     path: ["amount"],
   });
 
-const discountSchema = z
-  .object({ concept: conceptSchema, amount: amountSchema })
-  .refine(needsConcept, { message: "Poné un concepto, por ejemplo Multa", path: ["concept"] });
-
 export const receivableSchema = z
   .object({
     clientId: z.string().min(1, "El cliente es requerido"),
@@ -59,7 +53,6 @@ export const receivableSchema = z
       .max(MAX_AMOUNT, "El valor del flete es demasiado grande"),
     /** El último es el saldo: lo que queda del flete. */
     payments: z.array(paymentSchema).min(1, "Agregá al menos un cobro").max(MAX_PAYMENTS),
-    discounts: z.array(discountSchema).max(MAX_DISCOUNTS),
     // El peaje es un cobro más, pero se edita aparte porque queda fuera de los porcentajes.
     tollId: z.string().optional(),
     tollConcept: z.string(),
@@ -69,11 +62,12 @@ export const receivableSchema = z
     notes: z.string().max(500, "Máximo 500 caracteres").optional(),
   })
   // Misma regla que valida el back, sin tolerancia: no quedan centavos sueltos.
-  .refine((d) => sumMoney([...d.payments, ...d.discounts].map((p) => p.amount)) === sumMoney([d.freightValue]), {
-    message: "Los cobros y los descuentos deben sumar el flete",
+  .refine((d) => sumMoney(d.payments.map((p) => p.amount)) === sumMoney([d.freightValue]), {
+    message: "Los cobros deben sumar el flete",
     path: ["freightValue"],
   })
-  .refine((d) => isFilled(d.payments[d.payments.length - 1]), {
+  // Vacío no se manda; en cero o menos, los demás montos se comieron el flete.
+  .refine((d) => (d.payments[d.payments.length - 1].amount ?? 1) > 0, {
     message: "No queda nada por cobrar acá: revisá los montos o quitá este cobro",
     path: ["balance"],
   })
@@ -94,11 +88,16 @@ export function todayIso() {
 export const parseMoney = (v: unknown) =>
   v === "" || v === null || v === undefined ? undefined : parseFloat(String(v).replace(",", "."));
 
+/** Sin porcentajes, cada campo es un nombre con su monto y el total es la suma. */
+export const isByAmounts = (items: PaymentTermItem[]) => items.every((i) => i.percentage === null);
+
 /** Los campos que pide una forma de cobro, todavía sin montos. */
 export function termToForm(items: PaymentTermItem[]) {
+  // Con montos, el peaje es un campo más de la lista.
+  const byAmounts = isByAmounts(items);
   return {
     payments: items
-      .filter((i) => i.kind === "Payment")
+      .filter((i) => i.kind === "Payment" || (byAmounts && i.kind === "Toll"))
       .map((i) => ({
         concept: i.concept,
         amount: undefined as number | undefined,
@@ -106,9 +105,6 @@ export function termToForm(items: PaymentTermItem[]) {
         percentage: i.percentage,
         collected: 0,
       })),
-    discounts: items
-      .filter((i) => i.kind === "Discount")
-      .map((i) => ({ concept: i.concept, amount: undefined as number | undefined })),
     tollConcept: items.find((i) => i.kind === "Toll")?.concept ?? DEFAULT_TOLL_CONCEPT,
   };
 }
@@ -134,11 +130,10 @@ export function receivableToForm(receivable: Receivable): ReceivableFormValues {
     truckId: receivable.truckId,
     dateUtc: receivable.dateUtc.split("T")[0],
     currency: receivable.currency as ReceivableFormValues["currency"],
-    freightValue: sumMoney([receivable.freightValue, -(toll?.amount ?? 0)]),
+    freightValue: sumMoney([receivable.netValue, -(toll?.amount ?? 0)]),
     payments: receivable.payments
       .filter((p) => !p.isToll)
       .map((p) => ({ id: p.id, concept: p.concept, amount: p.amount, dueOn: p.dueOn ?? "", percentage: null, collected: p.collectedAmount })),
-    discounts: receivable.discounts,
     tollId: toll?.id,
     tollConcept: toll?.concept ?? DEFAULT_TOLL_CONCEPT,
     tollAmount: toll?.amount ?? 0,
@@ -173,7 +168,6 @@ export function toReceivableBody(data: ReceivableFormValues) {
     currency: data.currency,
     freightValue: sumMoney([data.freightValue, data.tollAmount]),
     payments,
-    discounts: data.discounts.filter(isFilled).map((d) => ({ concept: d.concept, amount: d.amount! })),
     notes: data.notes?.trim() || null,
   };
 }

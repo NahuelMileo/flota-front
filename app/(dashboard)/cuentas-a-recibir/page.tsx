@@ -109,10 +109,9 @@ export default function ReceivablesPage() {
           total: acc.total + displayTotal,
           collected: acc.collected + collected,
           pending: acc.pending + pending,
-          discounts: acc.discounts + (r.netValue > 0 ? displayTotal * (r.discountAmount / r.netValue) : 0),
         };
       },
-      { total: 0, collected: 0, pending: 0, discounts: 0 },
+      { total: 0, collected: 0, pending: 0 },
     );
   }, [filteredReceivables, getDisplayValue]);
 
@@ -273,7 +272,6 @@ export default function ReceivablesPage() {
             total={summary.total}
             collected={summary.collected}
             pending={summary.pending}
-            discounts={summary.discounts}
             count={filteredReceivables.length}
             pendingCount={filteredReceivables.filter((r) => r.pendingAmount > 0).length}
           />
@@ -327,11 +325,6 @@ export default function ReceivablesPage() {
                     r.payments
                       .map((p) => `${p.concept}: ${p.amount} (${RECEIVABLE_STATUS_LABELS[p.status].toLowerCase()})`)
                       .join(" | "),
-                },
-                {
-                  key: "discounts",
-                  label: "Descuentos",
-                  format: (r) => r.discounts.map((d) => `${d.concept}: ${d.amount}`).join(" | "),
                 },
                 { key: "netValue", label: "Total" },
                 { key: "notes", label: "Ruta" },

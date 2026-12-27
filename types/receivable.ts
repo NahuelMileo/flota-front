@@ -24,9 +24,6 @@ export type ReceivablePayment = {
   collections: ReceivableCollection[]
 }
 
-/** Lo que el cliente descuenta del flete. En positivo. */
-export type ReceivableDiscount = { concept: string; amount: number }
-
 export type Receivable = {
   id: string
   clientId: string
@@ -37,16 +34,14 @@ export type Receivable = {
   tripId: string | null
   dateUtc: string
   currency: string // "USD" | "BRL" | "UYU"
-  /** Valor del flete con el peaje incluido, antes de descuentos. */
+  /** Valor del flete con el peaje incluido. */
   freightValue: number
-  discountAmount: number
-  /** Lo que se cobra: el flete menos los descuentos. Es la suma de los cobros. */
+  /** Lo que se cobra: la suma de los cobros. */
   netValue: number
   collectedAmount: number
   pendingAmount: number
   status: ReceivableStatus
   payments: ReceivablePayment[]
-  discounts: ReceivableDiscount[]
   notes: string | null
   /** netValue convertido. */
   valueUSD: number | null
