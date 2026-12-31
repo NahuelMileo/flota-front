@@ -2,14 +2,25 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { AlertTriangleIcon } from "lucide-react"
+import { AlertTriangleIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { TruckPlate } from "@/components/truck-plate"
+import { ConfirmDeleteAction } from "@/components/confirm-delete-action"
 import { PhotoView, StatusPill } from "@/components/driver/photo"
 import { fetchWithAuth, errorMessage } from "@/lib/api"
 import { KIND_LABELS, STATUS_LABELS, STATUS_TONE, formatDateTime, formatKm, kmLooksWrong, submissionPhotoUrl } from "@/lib/driver"
@@ -55,6 +66,7 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
   const [km, setKm] = useState(s.reportedKm != null ? String(s.reportedKm) : "")
   const [reason, setReason] = useState("")
   const [discarding, setDiscarding] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const kmValue = km.trim() ? Number(km.replace(/\D/g, "")) : null
 
@@ -72,6 +84,23 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
       onDone()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setBusy(true)
+    try {
+      const res = await fetchWithAuth(`/api/driver-submissions/${s.id}`, { method: "DELETE" })
+      if (!res.ok) throw new Error(await errorMessage(res, "No se pudo eliminar"))
+      toast.success("Envío eliminado")
+      setConfirmingDelete(false)
+      if (isTrip) refreshPendingTrips()
+      else refreshPendingReceipts()
+      onDone()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo eliminar")
     } finally {
       setBusy(false)
     }
@@ -217,6 +246,33 @@ function ReviewBody({ submission: s, onDone }: { submission: DriverSubmission; o
                 Descartar y avisarle al chofer
               </Button>
             </div>
+          )}
+
+          {/* Con egresos cargados no: perderían su comprobante (la API también lo rechaza). */}
+          {!discarding && s.expenseCount === 0 && (
+            <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+              <AlertDialogTrigger
+                render={
+                  <Button variant="destructive" className="w-full" disabled={busy}>
+                    <Trash2Icon aria-hidden />
+                    Eliminar
+                  </Button>
+                }
+              />
+              <AlertDialogContent size="sm">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Eliminar este envío?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Se borra con sus fotos y no se puede recuperar. Al chofer no se le avisa.
+                    {s.tripId && " El viaje no se borra."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <ConfirmDeleteAction onConfirm={remove} />
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       </div>
